@@ -460,10 +460,10 @@ print([apt.address for apt in nestly.find(budget)])</pre></div>
 <section class="mlrk-section">
 <h2>10. Summary &amp; reflection</h2>
 <p>A function is a value: its name alone is the function, and its name with parentheses is a call. One higher-order method like <code>find(matches)</code> replaces a separate method for every question, because the caller passes the test in as a callback. Pass the function, not its result. A <code>lambda</code> writes a short callback where it is used, and <code>sorted()</code>, <code>min()</code>, and <code>max()</code> take one as their <code>key</code>. A function can also build and return a function, and an inner function that uses its outer function's variable is a closure that keeps the variable after the outer function returns.</p>
-<label for="reflect"><strong>In 3-4 sentences, explain Nestly's budget filter to a teammate who has not seen closures.</strong> What does <code>budget</code> hold, which function calls it, and how can it still compare rents with <code>2000</code> after <code>rent_under()</code> has already returned?</label>
+<label for="reflect"><strong>In a sentence or two:</strong> what does <code>budget</code> hold, and how can it still compare rents with <code>2000</code> after <code>rent_under()</code> has returned?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 <details class="mlrk-hint"><summary>Compare with a sample answer (after you write yours)</summary>
-<p><code>rent_under(2000)</code> defines the inner function <code>matches</code> and returns it without calling it, because <code>return matches</code> has no parentheses. So <code>budget</code> holds a function, not <code>True</code> or <code>False</code>. <code>find</code> receives <code>budget</code> as its <code>matches</code> parameter and calls it once per apartment, keeping the ones it returns <code>True</code> for. By then <code>rent_under</code> has returned, but <code>matches</code> uses <code>limit</code>, a variable from the function around it, so <code>matches</code> is a closure and keeps <code>limit</code>, which is <code>2000</code>. Bay St 1A and Park Pl 4C rent for less than 2000, so those two are kept.</p>
+<p><code>budget</code> holds the inner function <code>matches</code>, which <code>find</code> calls once per apartment. <code>matches</code> uses <code>limit</code> from the function around it, so it is a closure and keeps <code>limit</code>, which is <code>2000</code>, after <code>rent_under()</code> returns.</p>
 </details>
 </section>
 
@@ -645,7 +645,7 @@ print([apt.address for apt in nestly.find(budget)])</pre></div>
     }
   });
 
-  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:20});
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
   K.Scoring.renderChip("#scorechip");

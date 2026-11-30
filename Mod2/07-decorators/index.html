@@ -494,7 +494,7 @@ class Ride:
     sam.accept()
 
     assert sam.status == 'accepted'</pre></div>
-<label for="reflect"><strong>In 2-3 sentences:</strong> someone deletes <code>@requires_requested</code> from <code>accept()</code>, and this test still passes. Why does it still pass? What could the test check instead, so that it fails when the guard is missing?</label>
+<label for="reflect"><strong>In a sentence or two:</strong> someone deletes <code>@requires_requested</code> from <code>accept()</code>, and this test still passes. Why?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 </section>
 
@@ -684,7 +684,7 @@ class Ride:
     }
   });
 
-  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
   K.Scoring.renderChip("#scorechip");

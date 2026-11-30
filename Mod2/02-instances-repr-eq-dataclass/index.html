@@ -594,7 +594,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
 <section class="mlrk-section">
 <h2>8. Summary &amp; reflection</h2>
 <p>An object can hold other objects as attributes, and <code>order.customer.name</code> reaches through one to the other. An attribute set to an object stores a reference to it, while <code>self.price = item.price</code> stores a copy of the number. <code>print()</code> calls <code>__repr__</code>, and <code>==</code> calls <code>__eq__</code>. Without an <code>__eq__</code>, <code>==</code> checks identity. <code>in</code> compares with <code>==</code>, and the two taps made two separate objects, so Forkful's duplicate check let Priya's second tap through. <code>@dataclass</code> writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for a class that mostly carries data, and a test that taps twice fails if the refusal ever stops working.</p>
-<label for="reflect"><strong>In 2-3 sentences:</strong> <code>Order</code>'s <code>__eq__</code> calls two orders equal when they have the same customer email and the same dish name. An hour after dinner arrives, Priya orders a second Pad Thai on purpose, for a roommate. What does <code>add_order()</code> do with that order, who is affected, and what would you change so a real second order gets through while a double tap still does not?</label>
+<label for="reflect"><strong>In a sentence or two:</strong> an hour after dinner arrives, Priya orders a second Pad Thai on purpose, for a roommate. What does <code>add_order()</code> do with that order, and why?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 </section>
 
@@ -854,7 +854,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
     });
   })();
 
-  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
   K.Scoring.renderChip("#scorechip");

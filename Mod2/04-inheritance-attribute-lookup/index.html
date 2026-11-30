@@ -560,7 +560,7 @@ class Shipment:                   # a shipment has a customer and parcels
 <section class="mlrk-section">
 <h2>9. Summary &amp; reflection</h2>
 <p>Shared code lives in a superclass, and each subclass writes only what differs. <code>super().__init__()</code> runs the parent's setup, and <code>super().method()</code> extends the parent's version of a method. A class attribute holds one value every instance shares, such as <code>ExpressParcel.RUSH_FEE</code>. Attribute lookup searches the instance, its class, the superclass, then <code>object</code>, and uses the first match. That is why an override wins. "Is a" means inheritance, and "has a" means composition.</p>
-<label for="reflect"><strong>In 2-3 sentences:</strong> Hopwell's 30 kg check now lives only in <code>Parcel.__init__</code>. A teammate writes <code>ColdParcel.__init__</code> without <code>super().__init__()</code> and stores <code>recipient</code>, <code>weight_kg</code>, <code>base_rate</code>, and <code>ice_packs</code> with four <code>self.</code> lines instead. What happens when a clerk books a 45 kg cold parcel, and why? What would you tell the teammate?</label>
+<label for="reflect"><strong>In a sentence or two:</strong> a teammate writes <code>ColdParcel.__init__</code> without <code>super().__init__()</code>, storing all four attributes with <code>self.</code> lines instead. What happens when a clerk books a 45 kg cold parcel, and why?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 </section>
 
@@ -943,7 +943,7 @@ class Shipment:                   # a shipment has a customer and parcels
     });
   })();
 
-  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
   K.Scoring.renderChip("#scorechip");

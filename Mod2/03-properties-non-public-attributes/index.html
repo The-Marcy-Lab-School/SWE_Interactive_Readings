@@ -505,7 +505,7 @@ def test_a_refused_away_target_leaves_the_stored_value_unchanged():
 <section class="mlrk-section">
 <h2>8. Summary and reflection</h2>
 <p>Assigning to a plain attribute runs no code in the class, so nothing stops a typo like <code>target = 7</code>, and the damage shows up far from the line that caused it. Data with no rule stays a public attribute. Data with a rule is stored under a name with a single leading underscore and reached through a <code>@property</code>, so code that read <code>unit_4b.target</code> before keeps working. A property with no setter lets other code read a value but never assign it. A property with a setter refuses a bad value by raising a <code>ValueError</code> whose message names the rule, and leaves the stored value unchanged, which two tests prove. The underscore is a convention: Python lets anyone reach <code>_target</code>, and the underscore asks them to go through the property instead.</p>
-<label for="pr-reflect"><strong>With the Step 2 class in place, <code>unit_4b.target = 7</code> raises a <code>ValueError</code>, but <code>unit_4b._target = 7</code> runs without complaint.</strong> In 2-3 sentences, explain why the two lines behave differently, what each one leaves the target set to, and what the underscore in <code>_target</code> asks of other programmers.</label>
+<label for="pr-reflect"><strong>With the Step 2 class in place, <code>unit_4b.target = 7</code> raises a <code>ValueError</code>, but <code>unit_4b._target = 7</code> runs without complaint.</strong> In a sentence or two, why do the two lines behave differently?</label>
 <textarea id="pr-reflect" class="mlrk-response" data-save></textarea>
 </section>
 
@@ -773,7 +773,7 @@ def test_a_refused_away_target_leaves_the_stored_value_unchanged():
     ]
   });
 
-  K.freeResponse({id:"act-reflect", selector:"#pr-reflect", minWords:15});
+  K.freeResponse({id:"act-reflect", selector:"#pr-reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#pr-scorechip"); });
   K.Scoring.renderChip("#pr-scorechip");

@@ -511,7 +511,7 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
 <section class="mlrk-section">
 <h2>7. Summary &amp; reflection</h2>
 <p>A function that asks <code>isinstance()</code> about every object needs a new branch for every new kind, and a missed branch gives a wrong answer without an error. Moving each branch into its own class lets one loop call <code>payment.processing_fee()</code> on anything and get that kind's answer. That is polymorphism. Duck typing gets the same effect without a shared parent, and finds a missing method only when it is called. An abstract base class with <code>@abstractmethod</code> refuses an incomplete subclass the moment it is created.</p>
-<label for="reflect"><strong>In 2-3 sentences:</strong> Pocket Till's own team adds a new kind of payment every few months. The report also lists payments from three partner apps, each with its own class that Pocket Till did not write. For each group, would you enforce the contract with an abstract base class or write down a duck-typed contract? For each choice, name the case in which the other option would fail.</label>
+<label for="reflect"><strong>In a sentence or two:</strong> the report also lists payments from three partner apps, each with its own class that Pocket Till did not write. Would you check those classes with an abstract base class or a duck-typed contract, and why?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 </section>
 
@@ -673,7 +673,7 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
     }
   });
 
-  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:15});
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:8});
 
   K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
   K.Scoring.renderChip("#scorechip");
