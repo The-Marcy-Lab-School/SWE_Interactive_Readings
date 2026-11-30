@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Thermostat Set to 7 — Properties and Non-Public Attributes</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:880px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}}
+/* Python means nothing without its indentation, and a traceback's ^ markers
+   only mean something while they stay under the characters they point at.
+   reading-kit.css wraps `.mlrk-code pre` (pre-wrap, break-word); this rule is
+   one step more specific so it wins, and a long line scrolls sideways instead. */
+.mlrk-code pre.pr-pre{white-space:pre;word-break:normal;overflow-x:auto;min-height:0}
+.mlrk-code + .mlrk-code{margin-top:.7rem}
+.pr-label{margin:1rem 0 .5rem;line-height:1.4}
+/* Six definitions of 20 to 60 words: two wide columns keep a flipped card
+   readable instead of two or three words per line. */
+.mlrk-grid{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}
+.mlrk-term strong{overflow-wrap:break-word}
+/* Code-completion blanks sit inside the listing, one per line. */
+.pr-blanks{list-style:none;padding:0;margin:.8rem 0}
+.pr-blanks li{margin:.7rem 0}
+.pr-blanks label{display:block;margin-bottom:.3rem}
+.pr-blanks input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:100%;max-width:40rem;font-family:var(--mlrk-font-code)}
+.pr-blank-fb{margin:.3rem 0 0}
+/* Classify table: one dropdown per attribute. */
+.pr-classify{width:100%;border-collapse:collapse;margin:.8rem 0}
+.pr-classify th,.pr-classify td{border:1px solid var(--mlrk-gray-500);padding:.6rem .7rem;text-align:left;vertical-align:top}
+.pr-classify th{background:var(--mlrk-cream-100)}
+.pr-classify select{width:100%;max-width:30rem;padding:.35rem;border:2px solid var(--mlrk-gray-500);border-radius:8px;background:var(--mlrk-white)}
+.pr-classify select:focus-visible,.pr-blanks input:focus-visible{outline:3px solid var(--mlrk-focus-ring);outline-offset:2px}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The Thermostat Set to 7 — Properties and Non-Public Attributes</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. The apartment that went cold overnight</h2>
+<p>Hearth is a simulated app that a property-management company uses to control the heat in its apartments. Each apartment's thermostat is a Python object. One January night, a building manager meant to set an empty apartment to 70 degrees and typed <code>7</code>. Hearth accepted the 7 without a word. The heater never came on, and by morning a water pipe in the wall had frozen and cracked.</p>
+<p>Here is Hearth's <code>Thermostat</code> class. It stores the room's name, the <code>target</code> temperature in degrees Fahrenheit, the <code>away_target</code> it holds while nobody is home, and whether the heater is on. <code>update()</code> takes the room's current temperature, turns the heater on when the room is colder than the target, and prints what it did.</p>
+<p class="pr-label"><strong><code>thermostat.py</code></strong>, the version with four public attributes</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">class Thermostat:
+    def __init__(self, room, target, away_target):
+        self.room = room
+        self.target = target
+        self.away_target = away_target
+        self.heater_on = False
+
+    def update(self, temp):
+        self.heater_on = temp &lt; self.target
+        if self.heater_on:
+            print(f'{self.room}: {temp} degrees, heating to {self.target}.')
+        else:
+            print(f'{self.room}: {temp} degrees, heater off.')</pre></div>
+<p class="pr-label">Using it, and what it prints:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b.update(64)
+unit_4b.update(71)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">Apartment 4B: 64 degrees, heating to 68.
+Apartment 4B: 71 degrees, heater off.</pre></div>
+
+<h3>Going around the rules</h3>
+<p><code>update()</code> is meant to be the only code that changes <code>heater_on</code>, because it is the method that compares the room's temperature with the target first. Nothing in the class makes it the only way, though. Any line anywhere in the program can change <code>heater_on</code> directly:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b.update(75)
+unit_4b.heater_on = True
+print(unit_4b.heater_on)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">Apartment 4B: 75 degrees, heater off.
+True</pre></div>
+<p>The line <code>unit_4b.heater_on = True</code> never runs <code>update()</code>, so the comparison never happens. The heater is now on in a 75-degree apartment.</p>
+<p>Assigning a wrong value directly causes the same kind of trouble. This is the manager's typo:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b.update(64)
+
+unit_4b.target = 7
+unit_4b.update(40)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">Apartment 4B: 64 degrees, heating to 68.
+Apartment 4B: 40 degrees, heater off.</pre></div>
+<p>The apartment is 40 degrees and the heater is off, and nothing printed an error. Here is what happened, one step at a time:</p>
+<ul>
+  <li><code>unit_4b.target = 7</code> is an ordinary attribute assignment. No line of the <code>Thermostat</code> class runs when it happens, so the class gets no chance to look at the 7.</li>
+  <li>Inside <code>update(40)</code>, <code>40 &lt; 7</code> is <code>False</code>, so <code>heater_on</code> becomes <code>False</code>.</li>
+</ul>
+<p>The mistake happened on the line that set the target, but the problem showed up later, inside <code>update()</code>. Whoever investigates the frozen pipe starts from <code>update()</code>, which works correctly, and has to work backward to find the typo.</p>
+<p>Both problems have the same cause: assigning to an attribute runs no code in the class, so the class has no chance to refuse the assignment. This reading gives the class two ways to take part:</p>
+<ol class="mlrk-steplist">
+  <li>Let other code read a value but never assign it.</li>
+  <li>Check a new value at the moment it is assigned, and refuse it there.</li>
+</ol>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card. These six terms are the ones the rest of the reading uses.</p>
+<div class="mlrk-grid">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Public attribute</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Public attribute</strong><br>A public attribute has a plain name, such as <code>room</code>, and anything in the program may read or change it.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Non-public attribute</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Non-public attribute</strong><br>A non-public attribute has a name that begins with a single underscore, such as <code>_target</code>. The underscore is a message to other programmers: do not reach for this directly. Python does not stop them, which is why the convention has to be respected rather than enforced. Python's style guide, PEP 8, uses the word "non-public". Other references call the same convention "private", "protected", or "internal".</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@property</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@property</strong><br>A <code>@property</code> turns a method into something that reads like an attribute, so a value can be computed on the way out, or checked on the way in.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Getter</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Getter</strong><br>The method a <code>@property</code> decorates. It returns the value, usually the one stored under the underscore name: <code>return self._target</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Setter</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Setter</strong><br>The method decorated with <code>@&lt;name&gt;.setter</code>, such as <code>@target.setter</code>. It runs when something assigns to the attribute, which is where validation belongs.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Validation</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Validation</strong><br>Checking a value before storing it, and refusing it when it is wrong.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. Step 1: a value other code can read but not assign</h2>
+<p>Putting an attribute behind a property starts the same way every time. Store the value under a non-public name that begins with an underscore, and add a getter so other code can still read the plain name. What comes next depends on the attribute:</p>
+<ul>
+  <li><code>heater_on</code> should never be assigned from outside the class, so it gets a getter and nothing else.</li>
+  <li><code>target</code> has to change sometimes, when a tenant wants it warmer, so it also gets a setter that checks each new value before storing it. That is Step 2.</li>
+</ul>
+<p>Here is the class with <code>heater_on</code> stored as <code>_heater_on</code>, and a method that reads it:</p>
+<p class="pr-label"><strong><code>thermostat.py</code></strong>, Step 1</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">class Thermostat:
+    def __init__(self, room, target, away_target):
+        self.room = room
+        self.target = target
+        self.away_target = away_target
+        self._heater_on = False
+
+    @property
+    def heater_on(self):
+        return self._heater_on
+
+    def update(self, temp):
+        self._heater_on = temp &lt; self.target
+        if self.heater_on:
+            print(f'{self.room}: {temp} degrees, heating to {self.target}.')
+        else:
+            print(f'{self.room}: {temp} degrees, heater off.')</pre></div>
+<p>The <code>@property</code> line changes how the <code>heater_on()</code> method is used. You never call it with parentheses. When code reads <code>unit_4b.heater_on</code>, Python runs the method for you and hands back whatever it returns, so from the outside the method looks like an attribute. This method is the getter, because it gets the value.</p>
+<p class="mlrk-small">A line that starts with <code>@</code> and sits directly above a method is called a decorator. It changes what the method does, and you will learn how decorators work later. For now, read <code>@property</code> as "reading this attribute runs the method below."</p>
+<p>Notice what did not change:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b.update(64)
+print(unit_4b.heater_on)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">Apartment 4B: 64 degrees, heating to 68.
+True</pre></div>
+<p><code>unit_4b.heater_on</code> still works, and <code>update()</code> still reads <code>self.heater_on</code> in its <code>if</code> statement. Any code anywhere in Hearth that read <code>heater_on</code> before keeps working unchanged.</p>
+<p>Now try the line from section 1 that turned the heater on directly:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b.heater_on = True</pre></div>
+<p class="pr-label">The last lines of what Python printed:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">    unit_4b.heater_on = True
+    ^^^^^^^^^^^^^^^^^
+AttributeError: property 'heater_on' of 'Thermostat' object has no setter</pre></div>
+<p><code>heater_on</code> is no longer a value stored on the object. It is a property, a method defined on the class, and the value itself lives in <code>_heater_on</code>. Assigning to a property runs its setter. This property has no setter, so Python refuses the assignment.</p>
+<p>That error is what we want. The only way left to change the heater is <code>update()</code>, which compares the temperatures first.</p>
+<p><code>update()</code> assigns to <code>self._heater_on</code>, the plain attribute that holds the value, so its assignment works. Being a method of the class gives <code>update()</code> no special permission: if its first line said <code>self.heater_on = ...</code>, it would raise the same <code>AttributeError</code>. What matters is the name it assigns to.</p>
+
+<div class="mlrk-card">
+<p><strong>The Step 1 class is in place, and <code>unit_4b</code> was just created.</strong> <strong>Check every line that still runs without an error.</strong> More than one does.</p>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-s1-box" value="print"> <span><code>print(unit_4b.heater_on)</code></span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-s1-box" value="if"> <span><code>if unit_4b.heater_on: print('The furnace is running.')</code></span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-s1-box" value="update"> <span><code>unit_4b.update(64)</code></span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-s1-box" value="assign"> <span><code>unit_4b.heater_on = False</code></span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-s1-box" value="call"> <span><code>unit_4b.heater_on()</code></span></label>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="pr-s1-submit">Check my answers</button></div>
+<div id="pr-s1-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Ask two things of each line. Does it read <code>heater_on</code> the way an attribute is read, with no parentheses? Or does it try to assign to <code>heater_on</code>, which only a setter could allow?</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>4. Step 2: refusing a wrong value with a setter</h2>
+<p><code>target</code> needs a different kind of protection. A getter alone would refuse every assignment, including the one a tenant makes to warm the apartment up. The class needs a way to accept a good target and refuse a bad one. Hearth's rule is that a target must be between 50 and 90 degrees.</p>
+<p>A setter is a second method with the same name as the <code>@property</code> method, marked with <code>@target.setter</code>. Python runs it every time something assigns to <code>target</code>, and it receives the new value as a parameter:</p>
+<p class="pr-label"><strong><code>thermostat.py</code></strong>, Step 2</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">class Thermostat:
+    def __init__(self, room, target, away_target):
+        self.room = room
+        self.target = target          # runs the target setter
+        self.away_target = away_target
+        self._heater_on = False
+
+    @property
+    def target(self):
+        return self._target
+
+    @target.setter
+    def target(self, value):
+        if value &lt; 50 or value &gt; 90:
+            raise ValueError(f'Target must be between 50 and 90, not {value}.')
+        self._target = value
+
+    @property
+    def heater_on(self):
+        return self._heater_on
+
+    def update(self, temp):
+        self._heater_on = temp &lt; self.target
+        if self.heater_on:
+            print(f'{self.room}: {temp} degrees, heating to {self.target}.')
+        else:
+            print(f'{self.room}: {temp} degrees, heater off.')</pre></div>
+<p>The <code>target</code> getter works the same way as the <code>heater_on</code> one: it returns the value stored under the underscore name. Now the manager's typo is caught on the line where it happens:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+unit_4b.target = 7</pre></div>
+<p class="pr-label">The last lines of what Python printed:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">    raise ValueError(f'Target must be between 50 and 90, not {value}.')
+ValueError: Target must be between 50 and 90, not 7.</pre></div>
+<p>Here is how the setter refuses the value and keeps the old one:</p>
+<ul>
+  <li><code>unit_4b.target = 7</code> runs the setter with <code>value</code> set to <code>7</code>.</li>
+  <li><code>7 &lt; 50</code> is <code>True</code>, so the <code>raise</code> statement raises a <code>ValueError</code>. A <code>raise</code> statement ends the method immediately, so <code>self._target = value</code> never runs.</li>
+</ul>
+<p>The error message does two jobs. <code>Target must be between 50 and 90</code> states the rule, and <code>not 7</code> says which value was refused. Whoever reads the traceback learns both what the rule is and what broke it.</p>
+<p>To see that the old target survived, catch the error and keep going:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+try:
+    unit_4b.target = 7
+except ValueError as err:
+    print(err)
+
+print(unit_4b.target)
+unit_4b.update(40)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">Target must be between 50 and 90, not 7.
+68
+Apartment 4B: 40 degrees, heating to 68.</pre></div>
+<p>The target is still 68, so a 40-degree apartment gets heat.</p>
+<p>Notice that <code>__init__</code> assigns <code>self.target = target</code>, without an underscore. Assigning to <code>self.target</code> inside the class runs the setter, exactly as assigning to <code>unit_4b.target</code> does outside it. So the rule is checked when a thermostat is first created too, and the only line that writes <code>_target</code> directly is the setter's last line, after the value has passed.</p>
+<details class="mlrk-hint"><summary>Predict, then open: what happens with <code>Thermostat('Apartment 4B', target=7, away_target=55)</code>?</summary>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=7, away_target=55)
+print(unit_4b.room)</pre></div>
+<p class="pr-label">The last lines of what Python printed:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">    raise ValueError(f'Target must be between 50 and 90, not {value}.')
+ValueError: Target must be between 50 and 90, not 7.</pre></div>
+<p>Creating the thermostat runs <code>__init__</code>, and its line <code>self.target = target</code> runs the setter. The setter raises before <code>__init__</code> finishes, so <code>unit_4b</code> is never created and the <code>print()</code> line never runs. Hearth can no longer hold a thermostat with a target outside the safe range, because there is no way to make one.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. Which attributes need a rule?</h2>
+<p>Not every attribute needs protecting. To decide, ask one question of each attribute: <strong>is there a value that would break the program?</strong> Python's two most widely used style guides, PEP 8 and Google's, agree on three rules:</p>
+<ol class="mlrk-steplist">
+  <li><strong>Plain data with no rule stays public.</strong> Google's guide says a property that only reads and writes a stored value, with no check in between, is unnecessary. Leave the attribute public instead.</li>
+  <li><strong>Data with a rule goes behind a property.</strong> PEP 8 says a property can add behavior to a public attribute while code keeps using the same attribute syntax. That is what happened to <code>heater_on</code>. Had it become a method such as <code>get_heater_on()</code>, every line that read <code>unit_4b.heater_on</code> would have had to change.</li>
+  <li><strong>If you are unsure whether other code should rely on an attribute, make it non-public.</strong> Once other code uses a public attribute, removing it or changing what it means breaks that code. A non-public attribute made no promise to anyone, so the class can change it freely.</li>
+</ol>
+
+<div class="mlrk-card">
+<p><strong>Here is the original <code>__init__</code> from section 1, with its four public attributes.</strong> <strong>For each attribute, ask whether a value would break the program, then pick a decision.</strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">    def __init__(self, room, target, away_target):
+        self.room = room
+        self.target = target
+        self.away_target = away_target
+        self.heater_on = False</pre></div>
+<p class="mlrk-small"><code>away_target</code> is the temperature the apartment holds while nobody is home. It only has to keep the pipes from freezing.</p>
+<table class="pr-classify">
+<thead><tr><th scope="col">Attribute</th><th scope="col">Decision</th></tr></thead>
+<tbody>
+<tr><th scope="row"><label for="pr-c-room"><code>room</code></label></th><td><select id="pr-c-room"><option value="">Choose one</option><option value="public">Stays public</option><option value="setter">Non-public, behind a property with a setter</option><option value="getter">Non-public, behind a property with no setter</option></select></td></tr>
+<tr><th scope="row"><label for="pr-c-target"><code>target</code></label></th><td><select id="pr-c-target"><option value="">Choose one</option><option value="public">Stays public</option><option value="setter">Non-public, behind a property with a setter</option><option value="getter">Non-public, behind a property with no setter</option></select></td></tr>
+<tr><th scope="row"><label for="pr-c-away"><code>away_target</code></label></th><td><select id="pr-c-away"><option value="">Choose one</option><option value="public">Stays public</option><option value="setter">Non-public, behind a property with a setter</option><option value="getter">Non-public, behind a property with no setter</option></select></td></tr>
+<tr><th scope="row"><label for="pr-c-heater"><code>heater_on</code></label></th><td><select id="pr-c-heater"><option value="">Choose one</option><option value="public">Stays public</option><option value="setter">Non-public, behind a property with a setter</option><option value="getter">Non-public, behind a property with no setter</option></select></td></tr>
+</tbody>
+</table>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="pr-classify-check">Check my decisions</button></div>
+<div id="pr-classify-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>For each one, try to think of a single bad value. If you cannot, it stays public. If you can, ask whether the value still needs to change from outside the class. A tenant changes the target. Who should change whether the heater is on?</p>
+</details>
+
+<h3>Write the <code>away_target</code> property</h3>
+<div class="mlrk-card">
+<p><strong>Give <code>away_target</code> a property whose setter refuses anything below 40 degrees.</strong> <strong>40 itself is allowed. Type the line that belongs on each numbered blank.</strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">class Thermostat:
+    def __init__(self, room, target, away_target):
+        self.room = room
+        self.target = target
+        ________1________
+        self._heater_on = False
+
+    @property
+    def away_target(self):
+        ________2________
+
+    ________3________
+    def away_target(self, value):
+        if value &lt; 40:
+            ________4________
+        self._away_target = value</pre></div>
+<ol class="pr-blanks">
+  <li><label for="pr-b1">Blank 1: store the away temperature so the rule is checked when a thermostat is created</label><input type="text" id="pr-b1" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-b1-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+  <li><label for="pr-b2">Blank 2: the getter's one line</label><input type="text" id="pr-b2" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-b2-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+  <li><label for="pr-b3">Blank 3: the line that marks the next method as the setter</label><input type="text" id="pr-b3" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-b3-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+  <li><label for="pr-b4">Blank 4: refuse the value with an error whose message names the rule</label><input type="text" id="pr-b4" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-b4-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="pr-blanks-check">Check my lines</button></div>
+<div id="pr-blanks-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Copy the shape of the <code>target</code> property in section 4. Only the setter's own last line writes the underscore name. Every other line in the class uses the plain name <code>away_target</code>, except the getter, which reads <code>_away_target</code> because that is where the value is stored.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>6. The underscore is a convention</h2>
+<p>The underscore in <code>_target</code> does not stop anything. Python lets any code read or assign an attribute whose name starts with an underscore:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+unit_4b._target = 7          # no error
+print(unit_4b.target)
+unit_4b.update(40)</pre></div>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">7
+Apartment 4B: 40 degrees, heater off.</pre></div>
+<p>The assignment goes straight to the stored value and skips the setter, so the rule never runs. Python has no way of making an attribute unreachable.</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 880 370" role="img" aria-labelledby="prGateTitle prGateDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="prGateTitle">Two ways to assign 7 to the thermostat's target</title>
+  <desc id="prGateDesc">Line A, unit_4b.target = 7, leads into a box labelled target setter, which asks whether the value is between 50 and 90. The answer for 7 is no, and a line leads from the setter to a box that says raise ValueError, nothing stored. A second line, labelled yes, store it, leads from the setter down to the stored value _target inside unit_4b. Line B, unit_4b._target = 7, leads straight to the stored value _target and never passes through the setter, so no rule runs.</desc>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <defs>
+      <marker id="prArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#261F1D"/></marker>
+    </defs>
+    <text x="10" y="36" font-size="18" font-weight="700" fill="#261F1D">Line A</text>
+    <rect x="10" y="46" width="290" height="56" rx="10" fill="#FFF6E4" stroke="#261F1D" stroke-width="2"/>
+    <text x="155" y="81" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" fill="#261F1D">unit_4b.target = 7</text>
+
+    <rect x="370" y="20" width="240" height="112" rx="10" fill="#FECC5B" stroke="#83671C" stroke-width="2"/>
+    <text x="490" y="52" text-anchor="middle" font-size="19" font-weight="700" fill="#675116">target setter</text>
+    <text x="490" y="84" text-anchor="middle" font-size="18" fill="#261F1D">Is the value between</text>
+    <text x="490" y="110" text-anchor="middle" font-size="18" fill="#261F1D">50 and 90?</text>
+
+    <rect x="680" y="20" width="190" height="112" rx="10" fill="#F7DFDF" stroke="#C92929" stroke-width="2"/>
+    <text x="775" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#B72525">raise ValueError</text>
+    <text x="775" y="86" text-anchor="middle" font-size="18" fill="#261F1D">nothing is</text>
+    <text x="775" y="110" text-anchor="middle" font-size="18" fill="#261F1D">stored</text>
+
+    <rect x="620" y="222" width="250" height="110" rx="10" fill="#A6C2B4" stroke="#327A5F" stroke-width="2"/>
+    <text x="745" y="256" text-anchor="middle" font-size="19" font-weight="700" fill="#204D3C">unit_4b</text>
+    <text x="745" y="290" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" fill="#261F1D">_target</text>
+    <text x="745" y="316" text-anchor="middle" font-size="17" fill="#261F1D">the stored value</text>
+
+    <line x1="300" y1="74" x2="366" y2="74" stroke="#261F1D" stroke-width="2.5" marker-end="url(#prArrow)"/>
+    <line x1="610" y1="76" x2="676" y2="76" stroke="#261F1D" stroke-width="2.5" marker-end="url(#prArrow)"/>
+    <text x="643" y="66" text-anchor="middle" font-size="17" font-weight="700" fill="#261F1D">No</text>
+    <polyline points="490,132 490,250 616,250" fill="none" stroke="#261F1D" stroke-width="2.5" marker-end="url(#prArrow)"/>
+    <text x="502" y="190" font-size="17" font-weight="700" fill="#261F1D">Yes: store it</text>
+
+    <text x="10" y="268" font-size="18" font-weight="700" fill="#261F1D">Line B</text>
+    <rect x="10" y="278" width="290" height="56" rx="10" fill="#FFF6E4" stroke="#261F1D" stroke-width="2"/>
+    <text x="155" y="313" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="18" fill="#261F1D">unit_4b._target = 7</text>
+    <line x1="300" y1="306" x2="616" y2="306" stroke="#261F1D" stroke-width="2.5" stroke-dasharray="9 6" marker-end="url(#prArrow)"/>
+    <text x="320" y="296" font-size="17" fill="#261F1D">skips the setter: no rule runs</text>
+    <text x="320" y="360" font-size="17" fill="#261F1D">Python allows Line B. Only the underscore asks you not to write it.</text>
+  </g>
+</svg>
+
+<p>What the underscore does is send a message to other programmers: <strong>this attribute belongs to the class, so do not reach for it directly.</strong> Code outside the class should go through <code>unit_4b.target</code>, where the rule is checked. The property is the class's interface for the target. Other code changes the target only through the setter, and the setter's refusal is how the class holds to its rule. Only the class's own methods, such as the setter and <code>update()</code>, touch the underscore names. Some code-checking tools warn you when code outside a class uses an underscore attribute, but Python itself will run the line.</p>
+<p class="mlrk-small">PEP 8 calls these attributes non-public, and that is the word this course uses. Google's style guide and other references call the same convention "private", "protected", or "internal". All four words describe the same single underscore.</p>
+
+<div class="mlrk-card">
+<p><strong>The Step 2 class is in place, and <code>unit_4b</code> was just created with <code>target=68</code>.</strong> <strong>Line A and Line B are each run on their own, straight after <code>unit_4b</code> is created. Check every statement that is true.</strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">unit_4b.target = 7      # Line A
+unit_4b._target = 7     # Line B</pre></div>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="a-raises"> <span>Line A raises a <code>ValueError</code>.</span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="a-stays"> <span>After Line A, <code>unit_4b.target</code> is still 68.</span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="b-raises"> <span>Line B raises a <code>ValueError</code>, because the setter checks every assignment to the target.</span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="b-seven"> <span>After Line B, <code>unit_4b.target</code> is 7.</span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="b-blocked"> <span>Python blocks Line B because <code>_target</code> starts with an underscore.</span></label>
+<label class="mlrk-selectall-option"><input type="checkbox" class="pr-ab-box" value="b-asks"> <span>The underscore asks other programmers to write Line A instead of Line B.</span></label>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="pr-ab-submit">Check my answers</button></div>
+<div id="pr-ab-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Look at the diagram in this section. Which line passes through the setter, and which one goes straight to the stored value?</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Testing a refusal</h2>
+<p>A setter's refusal is part of what the class does, so it deserves tests like any other behavior. A refusal makes two promises, and each one needs its own test:</p>
+<ol class="mlrk-steplist">
+  <li>The wrong value raises a <code>ValueError</code>.</li>
+  <li>After the refusal, the stored value is the one that was there before.</li>
+</ol>
+<p>Set up a project with the <code>Thermostat</code> class in <code>src/thermostat.py</code> and its tests in <code>tests/test_thermostat.py</code>:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">hearth/
+├── .venv/
+├── pytest.ini
+├── src/
+│   └── thermostat.py
+└── tests/
+    └── test_thermostat.py</pre></div>
+<p><code>pytest.ini</code> holds two settings. <code>pythonpath = src</code> lets the test file import from the <code>src</code> folder, and <code>testpaths = tests</code> tells pytest where the tests are:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">[pytest]
+pythonpath = src
+testpaths = tests</pre></div>
+<p>Then write the two tests, one per promise:</p>
+<p class="pr-label"><strong><code>tests/test_thermostat.py</code></strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">import pytest
+from thermostat import Thermostat
+
+
+def test_a_target_outside_the_safe_range_is_refused():
+    unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+    with pytest.raises(ValueError):
+        unit_4b.target = 7
+
+
+def test_a_refused_target_leaves_the_stored_value_unchanged():
+    unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+    with pytest.raises(ValueError):
+        unit_4b.target = 7
+
+    assert unit_4b.target == 68</pre></div>
+<p>With the virtual environment turned on and pytest installed, run <code>pytest</code> from the <code>hearth</code> folder. The last lines it prints:</p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">tests/test_thermostat.py ..                                      [100%]
+
+========================== 2 passed in 0.02s ===========================</pre></div>
+<p>The second test needs <code>with pytest.raises(ValueError):</code> as well. Without it, the <code>ValueError</code> would end the test as a failure before the <code>assert</code> line was ever reached. Inside the <code>with</code> block, the error is the result the test expects, so the test carries on to the <code>assert</code> and checks the stored value.</p>
+
+<div class="mlrk-card">
+<p><strong>Someone swaps the two lines in the <code>target</code> setter, so it stores the value before it checks it.</strong> <strong>Which test fails?</strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">@target.setter
+def target(self, value):
+    self._target = value
+    if value &lt; 50 or value &gt; 90:
+        raise ValueError(f'Target must be between 50 and 90, not {value}.')</pre></div>
+<div id="pr-swap-choices">
+<button type="button" class="mlrk-choice" data-a="first">Only <code>test_a_target_outside_the_safe_range_is_refused</code></button>
+<button type="button" class="mlrk-choice" data-a="second">Only <code>test_a_refused_target_leaves_the_stored_value_unchanged</code></button>
+<button type="button" class="mlrk-choice" data-a="both">Both tests</button>
+<button type="button" class="mlrk-choice" data-a="neither">Neither test</button>
+</div>
+<div id="pr-swap-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Open after you answer: what pytest printed for the swapped setter</summary>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">tests/test_thermostat.py .F                                      [100%]
+
+=============================== FAILURES ===============================
+_______ test_a_refused_target_leaves_the_stored_value_unchanged ________
+
+    def test_a_refused_target_leaves_the_stored_value_unchanged():
+        unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+        with pytest.raises(ValueError):
+            unit_4b.target = 7
+
+&gt;       assert unit_4b.target == 68
+E       assert 7 == 68
+E        +  where 7 = &lt;thermostat.Thermostat object at 0x10657b250&gt;.target
+
+tests/test_thermostat.py:18: AssertionError
+======================= short test summary info ========================
+FAILED tests/test_thermostat.py::test_a_refused_target_leaves_the_stored_value_unchanged
+===================== 1 failed, 1 passed in 0.04s ======================</pre></div>
+<p><code>assert 7 == 68</code> shows the bad value left behind. Swap the lines back before moving on.</p>
+</details>
+
+<h3>Test the <code>away_target</code> setter</h3>
+<div class="mlrk-card">
+<p><strong>These two tests check the <code>away_target</code> setter you finished in section 5.</strong> <strong>Type the line that belongs on each blank.</strong></p>
+<div class="mlrk-code"><pre class="mlrk-screen pr-pre">def test_an_away_target_below_40_is_refused():
+    unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+    ________1________
+        unit_4b.away_target = 5
+
+
+def test_a_refused_away_target_leaves_the_stored_value_unchanged():
+    unit_4b = Thermostat('Apartment 4B', target=68, away_target=55)
+
+    with pytest.raises(ValueError):
+        unit_4b.away_target = 5
+
+    ________2________</pre></div>
+<ol class="pr-blanks">
+  <li><label for="pr-t1">Blank 1: the line that says the indented assignment has to raise a <code>ValueError</code></label><input type="text" id="pr-t1" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-t1-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+  <li><label for="pr-t2">Blank 2: the line that checks the away temperature is unchanged</label><input type="text" id="pr-t2" autocomplete="off" spellcheck="false" placeholder="Click here to type…"><div id="pr-t2-fb" class="pr-blank-fb mlrk-small" aria-live="polite"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="pr-tests-check">Check my lines</button></div>
+<div id="pr-tests-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Blank 1 matches the <code>with</code> line in <code>test_a_target_outside_the_safe_range_is_refused</code>, colon included. For blank 2, the thermostat was created with <code>away_target=55</code>, so that is the value a refused assignment should leave behind.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Summary and reflection</h2>
+<p>Assigning to a plain attribute runs no code in the class, so nothing stops a typo like <code>target = 7</code>, and the damage shows up far from the line that caused it. Data with no rule stays a public attribute. Data with a rule is stored under a name with a single leading underscore and reached through a <code>@property</code>, so code that read <code>unit_4b.target</code> before keeps working. A property with no setter lets other code read a value but never assign it. A property with a setter refuses a bad value by raising a <code>ValueError</code> whose message names the rule, and leaves the stored value unchanged, which two tests prove. The underscore is a convention: Python lets anyone reach <code>_target</code>, and the underscore asks them to go through the property instead.</p>
+<label for="pr-reflect"><strong>With the Step 2 class in place, <code>unit_4b.target = 7</code> raises a <code>ValueError</code>, but <code>unit_4b._target = 7</code> runs without complaint.</strong> In 2-3 sentences, explain why the two lines behave differently, what each one leaves the target set to, and what the underscore in <code>_target</code> asks of other programmers.</label>
+<textarea id="pr-reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>9. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=jCzT9XFZ5bw" target="_blank" rel="noopener">Corey Schafer, "Python OOP Tutorial 6: Property Decorators - Getters, Setters, and Deleters" (9 min 32 s)</a> — a slower walkthrough of turning a method into a property and adding a setter, on an employee class. It also covers deleters, which this reading leaves out.</li>
+  <li><a href="https://pythontutor.com/visualize.html#mode=edit" target="_blank" rel="noopener">Python Tutor</a> — paste in the Step 2 <code>Thermostat</code> class and a line like <code>unit_4b.target = 72</code>, then step through it. You can watch the assignment jump into the setter before anything is stored.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="pr-scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="pr-copy">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="pr-download">Download as .txt</button>
+</div>
+<p id="pr-copyfb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "properties-non-public-attributes-reading";
+  const TITLE = "The Thermostat Set to 7 — Properties and Non-Public Attributes";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  K.selectAll({
+    id: "act-step1-lines",
+    boxSelector: ".pr-s1-box",
+    submitSelector: "#pr-s1-submit",
+    feedbackSelector: "#pr-s1-fb",
+    maxAttempts: 2,
+    options: [
+      {value:"print", label:"<code>print(unit_4b.heater_on)</code>", correct:true,
+        hint:"Reading the plain name with no parentheses is what the getter is for.",
+        explain:"Runs. Reading <code>unit_4b.heater_on</code> runs the getter, which returns <code>self._heater_on</code>, so this prints <code>False</code> for a thermostat that has not been updated yet."},
+      {value:"if", label:"<code>if unit_4b.heater_on: print('The furnace is running.')</code>", correct:true,
+        hint:"An <code>if</code> statement only reads the value. Ask whether reading <code>heater_on</code> still works.",
+        explain:"Runs. The <code>if</code> statement reads <code>heater_on</code> the same way <code>print()</code> does, through the getter. Code like this all over Hearth keeps working unchanged."},
+      {value:"update", label:"<code>unit_4b.update(64)</code>", correct:true,
+        hint:"Look at which name <code>update()</code> assigns to in the Step 1 class.",
+        explain:"Runs. <code>update()</code> assigns to <code>self._heater_on</code>, the plain attribute, so its assignment works, and it reads <code>self.heater_on</code> through the getter."},
+      {value:"assign", label:"<code>unit_4b.heater_on = False</code>", correct:false,
+        hint:"Assigning to a property runs its setter. Does <code>heater_on</code> have one?",
+        explain:"Raises <code>AttributeError: property 'heater_on' of 'Thermostat' object has no setter</code>. Even assigning <code>False</code> is refused, because the class only defines how to read <code>heater_on</code>."},
+      {value:"call", label:"<code>unit_4b.heater_on()</code>", correct:false,
+        hint:"Reading <code>unit_4b.heater_on</code> already runs the method and hands back its result. What would the parentheses then be calling?",
+        explain:"Raises <code>TypeError: 'bool' object is not callable</code>. <code>unit_4b.heater_on</code> already ran the getter and returned <code>True</code> or <code>False</code>, and the parentheses then try to call that boolean."}
+    ]
+  });
+
+  /* Classify four attributes: graded like a quiz, 1 / 0.5 / reveal. */
+  (function(){
+    const rows = [
+      {id:"pr-c-room", name:"room", want:"public",
+        why:"<code>room</code> stays public. Any string works as a room's name, so no value breaks the program."},
+      {id:"pr-c-target", name:"target", want:"setter",
+        why:"<code>target</code> goes behind a property with a setter. A target outside 50 to 90, such as 7, leaves an apartment unheated, but tenants still need to change it."},
+      {id:"pr-c-away", name:"away_target", want:"setter",
+        why:"<code>away_target</code> goes behind a property with a setter. An away temperature of 5 would let the pipes freeze while nobody is home, so it has a rule, the same as <code>target</code>. It is the easy one to leave public by mistake."},
+      {id:"pr-c-heater", name:"heater_on", want:"getter",
+        why:"<code>heater_on</code> goes behind a property with no setter. Only <code>update()</code> should change it, because only <code>update()</code> compares the room's temperature with the target first."}
+    ];
+    const btn = document.getElementById("pr-classify-check");
+    const fb = document.getElementById("pr-classify-fb");
+    K.Scoring.register("act-classify", 1, "quiz");
+    let attempts = 0, done = false;
+    btn.addEventListener("click", function(){
+      if(done) return;
+      const picks = rows.map(r => document.getElementById(r.id).value);
+      if(picks.some(p => !p)){
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = "Pick a decision for all four attributes before checking.";
+        fb.focus(); return;
+      }
+      attempts++;
+      const wrong = rows.filter((r,i) => picks[i] !== r.want);
+      if(!wrong.length){
+        K.Scoring.award("act-classify", attempts === 1 ? 1 : 0.5);
+        fb.className = "mlrk-feedback mlrk-show mlrk-good";
+        fb.innerHTML = "<strong>Correct" + (attempts > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong><ul>" + rows.map(r => "<li>" + r.why + "</li>").join("") + "</ul>";
+        done = true;
+      } else if(attempts >= 2){
+        K.Scoring.award("act-classify", 0);
+        fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        fb.innerHTML = "<strong>Here are the decisions, with a reason for each.</strong><ul>" + rows.map(r => "<li>" + r.why + "</li>").join("") + "</ul>";
+        done = true;
+      } else {
+        const hints = {
+          room: "Re-check <code>room</code>. Try to name a room name that would break the heating. If you cannot, it has no rule.",
+          target: "Re-check <code>target</code>. A bad value breaks the heating, and a tenant still needs to change it, so it needs more than a getter.",
+          away_target: "Re-check <code>away_target</code>. Picture an away temperature of 5 in January. Is there a value that would break something, and does the value need to change?",
+          heater_on: "Re-check <code>heater_on</code>. Should any code outside the class assign it, or only the method that compares the temperatures first?"
+        };
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = "<strong>" + (4 - wrong.length) + " of 4 right so far.</strong> " + hints[wrong[0].name] +
+          '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+      }
+      if(done) rows.forEach(r => document.getElementById(r.id).disabled = true);
+      fb.focus();
+    });
+  })();
+
+  /* Multi-blank code completion: each blank gets its own feedback line; the
+     item scores 1 / 0.5 / reveal on whole-set attempts, like a quiz. */
+  function blanks(cfg){
+    const btn = document.getElementById(cfg.button);
+    const fb = document.getElementById(cfg.feedback);
+    K.Scoring.register(cfg.id, 1, "quiz");
+    let attempts = 0, done = false;
+    btn.addEventListener("click", function(){
+      if(done) return;
+      const results = cfg.items.map(it => {
+        const raw = document.getElementById(it.input).value;
+        const v = raw.trim().replace(/\s+/g, " ").replace(/"/g, "'").replace(/\s*(==|=)\s*/g, " $1 ");
+        return {it, ok: it.test(v), msg: it.ok(v) ? null : it.diagnose(v)};
+      });
+      if(cfg.items.some(it => !document.getElementById(it.input).value.trim())){
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = "Fill in every blank before checking.";
+        fb.focus(); return;
+      }
+      attempts++;
+      results.forEach(r => {
+        const line = document.getElementById(r.it.input + "-fb");
+        line.innerHTML = r.ok ? "Correct." : r.msg;
+      });
+      const allOk = results.every(r => r.ok);
+      if(allOk){
+        K.Scoring.award(cfg.id, attempts === 1 ? 1 : 0.5);
+        fb.className = "mlrk-feedback mlrk-show mlrk-good";
+        fb.innerHTML = "<strong>Correct" + (attempts > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong> " + cfg.success;
+        done = true;
+      } else if(attempts >= 2){
+        K.Scoring.award(cfg.id, 0);
+        fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        fb.innerHTML = "<strong>Here are the lines.</strong><ol>" + cfg.items.map(it => "<li><code>" + it.answer + "</code></li>").join("") + "</ol>" + cfg.success;
+        done = true;
+      } else {
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = "<strong>" + results.filter(r => r.ok).length + " of " + results.length + " lines right so far.</strong> Read the note under each blank that is not marked correct." +
+          '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+      }
+      if(done) cfg.items.forEach(it => document.getElementById(it.input).disabled = true);
+      fb.focus();
+    });
+  }
+
+  blanks({
+    id: "act-away-property", button: "pr-blanks-check", feedback: "pr-blanks-fb",
+    success: "Blank 1 runs the setter when a thermostat is created, the getter reads the underscore name, the decorator ties the setter to the <code>away_target</code> property, and the <code>raise</code> comes before the line that stores the value, so a refused value is never stored.",
+    items: [
+      {input:"pr-b1", answer:"self.away_target = away_target",
+        test: v => v === "self.away_target = away_target",
+        ok: v => v === "self.away_target = away_target",
+        diagnose: v => /^self\._away_target\s?=\s?away_target$/.test(v)
+          ? "This skips the setter. Assigning to <code>self._away_target</code> stores the value with no check, so <code>Thermostat('Apartment 4B', target=68, away_target=5)</code> would be created without complaint. Assign to the plain name so the setter runs."
+          : "Store the <code>away_target</code> parameter on <code>self</code>, using the name that runs the setter, the way <code>self.target = target</code> does on the line before it."},
+      {input:"pr-b2", answer:"return self._away_target",
+        test: v => v === "return self._away_target",
+        ok: v => v === "return self._away_target",
+        diagnose: v => /^return self\.away_target$/.test(v)
+          ? "This reads the property from inside its own getter, so the getter runs itself again and again until Python stops it with <code>RecursionError: maximum recursion depth exceeded</code>. Read the underscore name, which is where the value is stored."
+          : "The getter returns the stored value. It is stored under the underscore name on <code>self</code>."},
+      {input:"pr-b3", answer:"@away_target.setter",
+        test: v => v === "@away_target.setter",
+        ok: v => v === "@away_target.setter",
+        diagnose: v => /^@property$/.test(v)
+          ? "<code>@property</code> marks a getter. The setter's decorator is the property's name followed by <code>.setter</code>."
+          : /^@target\.setter$/.test(v)
+          ? "That decorator belongs to the <code>target</code> property. This setter belongs to <code>away_target</code>."
+          : "The setter's decorator is <code>@</code>, the property's name, then <code>.setter</code>, with no parentheses."},
+      {input:"pr-b4", answer:"raise ValueError(f'Away temperature must be at least 40, not {value}.')",
+        test: v => /^raise ValueError\(.*40.*\)$/.test(v),
+        ok: v => /^raise ValueError\(.*40.*\)$/.test(v),
+        diagnose: v => /^raise ValueError\(\s*\)$/.test(v) || /^raise ValueError$/.test(v)
+          ? "The error needs a message. Name the rule, so whoever reads the traceback knows the limit is 40."
+          : /^raise valueerror/i.test(v) && !/^raise ValueError/.test(v)
+          ? "Python's names are case-sensitive. The error type is spelled <code>ValueError</code>."
+          : /^raise ValueError\(/.test(v)
+          ? "The message should name the rule, and the rule is about 40 degrees. Put the 40 in the message."
+          : /^return\b|^print\(/.test(v)
+          ? "Returning or printing does not refuse anything, and the next line would still store the value. Use <code>raise</code>, which ends the setter before <code>self._away_target = value</code> runs."
+          : "Start with <code>raise ValueError(</code>, then a message in quotes that names the rule, then the closing <code>)</code>."}
+    ]
+  });
+
+  K.selectAll({
+    id: "act-line-a-b",
+    boxSelector: ".pr-ab-box",
+    submitSelector: "#pr-ab-submit",
+    feedbackSelector: "#pr-ab-fb",
+    maxAttempts: 2,
+    options: [
+      {value:"a-raises", label:"Line A raises a <code>ValueError</code>.", correct:true,
+        hint:"Assigning to <code>target</code> runs the setter. What does the setter do with a 7?",
+        explain:"True. <code>unit_4b.target = 7</code> runs the setter, <code>7 &lt; 50</code> is <code>True</code>, and the setter raises <code>ValueError: Target must be between 50 and 90, not 7.</code>"},
+      {value:"a-stays", label:"After Line A, <code>unit_4b.target</code> is still 68.", correct:true,
+        hint:"In the setter, which line comes first: the <code>raise</code>, or the line that stores the value?",
+        explain:"True. The <code>raise</code> ends the setter before <code>self._target = value</code> runs, so the stored value stays 68."},
+      {value:"b-raises", label:"Line B raises a <code>ValueError</code>, because the setter checks every assignment to the target.", correct:false,
+        hint:"The setter runs when something assigns to <code>target</code>. Line B assigns to a different name.",
+        explain:"False. Line B assigns to <code>_target</code>, a plain attribute with no property in front of it, so the setter never runs and nothing raises."},
+      {value:"b-seven", label:"After Line B, <code>unit_4b.target</code> is 7.", correct:true,
+        hint:"The getter returns <code>self._target</code>. What did Line B just put there?",
+        explain:"True. Line B stored 7 straight into <code>_target</code>, and the getter returns <code>_target</code>, so <code>unit_4b.target</code> reads 7, a value the rule was written to refuse."},
+      {value:"b-blocked", label:"Python blocks Line B because <code>_target</code> starts with an underscore.", correct:false,
+        hint:"Look at what <code>unit_4b._target = 7</code> printed in this section.",
+        explain:"False. Python has no way of making an attribute unreachable. The single underscore is a convention, and Python runs Line B without complaint."},
+      {value:"b-asks", label:"The underscore asks other programmers to write Line A instead of Line B.", correct:true,
+        hint:"The underscore is a message, not a lock. What is the message?",
+        explain:"True. The underscore marks <code>_target</code> as non-public: it belongs to the class, and code outside the class should go through the <code>target</code> property, where the rule is checked."}
+    ]
+  });
+
+  K.quiz({
+    id: "act-swap",
+    buttonSelector: "#pr-swap-choices .mlrk-choice",
+    feedbackSelector: "#pr-swap-fb",
+    correct: "second",
+    answerLabel: "Only <code>test_a_refused_target_leaves_the_stored_value_unchanged</code>",
+    feedback: {
+      first: "<code>test_a_target_outside_the_safe_range_is_refused</code> only asks whether a <code>ValueError</code> is raised. The swapped setter still raises one for 7, just one line later, so this test still passes.",
+      second: "The swapped setter still raises a <code>ValueError</code>, so the first test is satisfied. But it raises after <code>self._target = value</code> has already stored the 7, so the refusal leaves the bad value behind. Only the second test checks what is stored afterwards, which is why a refusal needs both tests.",
+      both: "The first test only checks that a <code>ValueError</code> is raised, and the swapped setter still raises one. What changed is what gets stored before the error, and only one test looks at that.",
+      neither: "The swapped setter stores 7 before it raises, so <code>unit_4b.target</code> reads 7 afterwards. One of the two tests asserts the target is still 68."
+    }
+  });
+
+  blanks({
+    id: "act-away-tests", button: "pr-tests-check", feedback: "pr-tests-fb",
+    success: "The <code>with</code> block makes the refused assignment the expected result, so the first test passes only if a <code>ValueError</code> is raised. The <code>assert</code> then checks that the refusal stored nothing.",
+    items: [
+      {input:"pr-t1", answer:"with pytest.raises(ValueError):",
+        test: v => v === "with pytest.raises(ValueError):",
+        ok: v => v === "with pytest.raises(ValueError):",
+        diagnose: v => /^with pytest\.raises\(ValueError\)$/.test(v)
+          ? "Add the colon at the end. A <code>with</code> line opens an indented block, the same as <code>if</code> and <code>def</code>."
+          : /^pytest\.raises\(ValueError\):?$/.test(v)
+          ? "<code>pytest.raises</code> is used with the <code>with</code> keyword, so it can watch the indented assignment under it."
+          : /^assert/.test(v)
+          ? "An <code>assert</code> cannot catch an error. The assignment under this line raises, and only <code>pytest.raises</code> turns that error into a passing result."
+          : "Use the <code>with</code> statement from the <code>target</code> tests, naming the error type the setter raises."},
+      {input:"pr-t2", answer:"assert unit_4b.away_target == 55",
+        test: v => /^assert unit_4b\.away_target ?== ?55$/.test(v) || /^assert 55 ?== ?unit_4b\.away_target$/.test(v),
+        ok: v => /^assert unit_4b\.away_target ?== ?55$/.test(v) || /^assert 55 ?== ?unit_4b\.away_target$/.test(v),
+        diagnose: v => /== ?5$/.test(v)
+          ? "5 is the value that was refused. The test checks the value that should still be there, the one the thermostat was created with."
+          : /_away_target/.test(v)
+          ? "Tests are code outside the class, so they go through the property, <code>unit_4b.away_target</code>, not the underscore name."
+          : /^assert unit_4b\.away_target ?= ?55$/.test(v)
+          ? "A single <code>=</code> assigns. Comparing needs <code>==</code>."
+          : "Start with <code>assert</code>, then compare <code>unit_4b.away_target</code> with the value it was created with."}
+    ]
+  });
+
+  K.freeResponse({id:"act-reflect", selector:"#pr-reflect", minWords:15});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#pr-scorechip"); });
+  K.Scoring.renderChip("#pr-scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#pr-download"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#pr-copy", onDone:function(ok){
+    document.getElementById("pr-copyfb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically — select the page text and copy manually.";
+  }});
+})();
+</script>
+</body></html>

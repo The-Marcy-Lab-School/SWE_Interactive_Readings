@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Search for Every Question — Callbacks, Higher-Order Functions, and Closures</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:880px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:30rem;max-width:100%;font-family:var(--mlrk-font-code)}
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code)}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+.mlrk-dropzone{flex-direction:column}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}.mlrk-fillblank input{width:100%}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>One Search for Every Question — Callbacks, Higher-Order Functions, and Closures</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. Two searches, one loop written twice</h2>
+<p>Nestly is a small app for finding apartments to rent in New York City. Each apartment is an <code>Apartment</code> object, and one <code>Listings</code> object keeps all of them in a list. Renters asked two questions first: which apartments are in a given neighborhood, and which ones rent for less than a given amount. The first version of <code>Listings</code> has one method for each question:</p>
+<div class="mlrk-code"><pre>class Apartment:
+    def __init__(self, address, neighborhood, beds, rent, pets_ok):
+        self.address = address
+        self.neighborhood = neighborhood
+        self.beds = beds
+        self.rent = rent
+        self.pets_ok = pets_ok
+
+    def __repr__(self):
+        return f'Apartment({self.address!r})'
+
+
+class Listings:
+    def __init__(self):
+        self.apartments = []
+
+    def add(self, apartment):
+        self.apartments.append(apartment)
+
+    def apartments_in(self, neighborhood):
+        return [apt for apt in self.apartments
+                if apt.neighborhood == neighborhood]
+
+    def apartments_under(self, limit):
+        return [apt for apt in self.apartments
+                if apt.rent &lt; limit]
+
+
+nestly = Listings()
+nestly.add(Apartment('Elm St 3B', 'Harlem', beds=2, rent=2400, pets_ok=False))
+nestly.add(Apartment('Bay St 1A', 'Inwood', beds=1, rent=1750, pets_ok=True))
+nestly.add(Apartment('Park Pl 4C', 'Harlem', beds=1, rent=1950, pets_ok=True))
+nestly.add(Apartment('Oak St 2F', 'Inwood', beds=3, rent=3100, pets_ok=False))
+
+print(nestly.apartments_in('Harlem'))
+print(nestly.apartments_under(2000))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>[Apartment('Elm St 3B'), Apartment('Park Pl 4C')]
+[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]</pre></div>
+<p>Compare <code>apartments_in</code> and <code>apartments_under</code>. Both walk through <code>self.apartments</code>, both build a new list, and both keep an apartment when a test is <code>True</code>. Only the test is different: <code>apt.neighborhood == neighborhood</code> in one, <code>apt.rent &lt; limit</code> in the other.</p>
+<p>The next week, renters asked for pet-friendly apartments, then for two bedrooms. Every new question needs a new method on <code>Listings</code>, and every new method is another copy of the same loop. Nobody can search in a new way until someone edits the class.</p>
+<p>What changes from one question to the next is the test, and the test is a piece of code. Python lets you hand a piece of code to a method the same way you hand it <code>'Harlem'</code> or <code>2000</code>, because in Python a function is a value. Then one search method can answer every question, including ones nobody has asked yet.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>First-class</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>First-class</strong><br>A function treated as a value is called "first-class." Python functions are first-class because they can be assigned to a variable, stored in a list, passed as an argument, or returned from another function.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Higher-order function</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Higher-order function</strong><br>A function that takes a function as an argument, returns a function, or both. <code>sorted(apartments, key=...)</code> is one: its <code>key</code> parameter takes a function that tells <code>sorted()</code> what to compare.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Callback</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Callback</strong><br>A function passed into another function so that it can be called later, at the moment the receiving function decides.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Predicate</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Predicate</strong><br>A function that takes one value and returns <code>True</code> or <code>False</code>, such as a function that tells <code>find()</code> whether one apartment matches. A predicate is a common kind of callback.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>lambda</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>lambda</strong><br>A function written in one expression without a name, such as <code>lambda apt: apt.rent</code>. It is most often written right where a callback is expected.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Closure</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Closure</strong><br>Formed when an inner function refers to a variable from the function that enclosed it. The inner function keeps access to that variable after the outer function has returned.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. A function is a value</h2>
+<p>To hand a test to <code>Listings</code>, the test has to be something a program can store in a variable and pass as an argument. A function already is. <code>def</code> creates a function and stores it under a name, the same way <code>rent = 1950</code> stores a number under <code>rent</code>:</p>
+<div class="mlrk-code"><pre>def is_pet_friendly(apt):
+    return apt.pets_ok
+
+
+park = nestly.apartments[2]   # Park Pl 4C
+
+print(type(is_pet_friendly))
+print(is_pet_friendly)
+print(is_pet_friendly(park))
+
+check = is_pet_friendly         # a second name for the same function
+print(check(park))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>&lt;class 'function'&gt;
+&lt;function is_pet_friendly at 0x1034c51c0&gt;
+True
+True</pre></div>
+<ul>
+<li>The name on its own, <code>is_pet_friendly</code>, is the function itself. Printing it shows the function and its address in memory. That number will be different on your computer.</li>
+<li>The name with parentheses, <code>is_pet_friendly(park)</code>, calls the function, and you get back whatever it returns: <code>True</code>.</li>
+<li><code>check = is_pet_friendly</code> calls nothing. It gives the same function a second name, so <code>check(park)</code> runs <code>is_pet_friendly</code>.</li>
+</ul>
+<p>Because a function is a value, it can also go in a list or a dictionary, be passed as an argument, or be returned from another function. A function you can use in every way you use a value is called <strong>first-class</strong>.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>4. One method that takes the test</h2>
+<p><code>apartments_in</code> and <code>apartments_under</code> differ only in their test. So <code>Listings</code> gets one method, <code>find</code>, that receives the test as a parameter and replaces both of them:</p>
+<div class="mlrk-code"><pre>class Listings:
+    def __init__(self):
+        self.apartments = []
+
+    def add(self, apartment):
+        self.apartments.append(apartment)
+
+    def find(self, matches):
+        # calls matches on each apartment, keeps it when matches returns True
+        return [apt for apt in self.apartments if matches(apt)]
+
+
+def is_pet_friendly(apt):
+    return apt.pets_ok
+
+def has_two_beds(apt):
+    return apt.beds &gt;= 2
+
+
+print(nestly.find(is_pet_friendly))
+print(nestly.find(has_two_beds))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]
+[Apartment('Elm St 3B'), Apartment('Oak St 2F')]</pre></div>
+<ul>
+<li><code>find</code> never names a test. The caller picks the test, so one method answers both questions, and any question added later.</li>
+<li>Inside <code>find</code>, <code>matches</code> is an ordinary parameter that happens to hold a function. <code>matches(apt)</code> calls it.</li>
+<li>A function passed into another function is a <strong>callback</strong>. The function that receives it, <code>find</code>, is a <strong>higher-order function</strong>.</li>
+<li><code>is_pet_friendly</code> and <code>has_two_beds</code> each take one apartment and return <code>True</code> or <code>False</code>. A function like that is a <strong>predicate</strong>.</li>
+</ul>
+<p>The caller writes the callback, but <code>find</code> decides when to call it and how many times. Add a <code>print</code> to <code>is_pet_friendly</code> and you can watch <code>find</code> call it once per apartment, in list order:</p>
+<div class="mlrk-code"><pre>def is_pet_friendly(apt):
+    print(f'Checking {apt.address}')
+    return apt.pets_ok
+
+
+pet_ok = nestly.find(is_pet_friendly)
+print(pet_ok)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Checking Elm St 3B
+Checking Bay St 1A
+Checking Park Pl 4C
+Checking Oak St 2F
+[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]</pre></div>
+
+<div class="mlrk-card">
+<p><strong>Nestly also keeps a list of renters who signed up for alerts.</strong> Each <code>Renter</code> has a <code>name</code>, a <code>max_rent</code>, and a <code>has_pet</code> value of <code>True</code> or <code>False</code>. Write a <code>find_renters</code> method that works the way <code>find</code> does, then call it with two different tests.</p>
+<div class="mlrk-code"><pre>class Listings:
+    def __init__(self):
+        self.apartments = []
+        self.renters = []
+
+    # add() and find() are unchanged
+
+    def add_renter(self, renter):
+        self.renters.append(renter)
+
+    def find_renters(self, matches):
+        return ______________________________     # blank 1
+
+
+nestly.add_renter(Renter('Jordan', max_rent=1800, has_pet=True))
+nestly.add_renter(Renter('Amara', max_rent=2500, has_pet=False))
+nestly.add_renter(Renter('Luis', max_rent=2000, has_pet=True))
+
+
+def has_pet(renter):
+    return renter.has_pet
+
+def big_budget(renter):
+    return renter.max_rent &gt;= 2000
+
+
+# blank 2: renters with a pet
+print(______________________________)
+# [Renter('Jordan'), Renter('Luis')]
+
+# blank 3: renters with a budget of 2000 or more
+print(______________________________)
+# [Renter('Amara'), Renter('Luis')]</pre></div>
+<ol class="mlrk-steplist">
+<li><div class="mlrk-fillblank"><label for="fr-body" class="mlrk-small">Blank 1: what <code>find_renters</code> returns</label><br><input type="text" id="fr-body" autocomplete="off" placeholder="Click here to type the list comprehension"></div></li>
+<li><div class="mlrk-fillblank"><label for="fr-call1" class="mlrk-small">Blank 2: the call that finds renters with a pet</label><br><input type="text" id="fr-call1" autocomplete="off" placeholder="Click here to type the call"></div></li>
+<li><div class="mlrk-fillblank"><label for="fr-call2" class="mlrk-small">Blank 3: the call that finds renters with a budget of 2000 or more</label><br><input type="text" id="fr-call2" autocomplete="off" placeholder="Click here to type the call"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="fr-check">Check all three</button></div>
+<div id="fr-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Blank 1 is <code>find</code>'s list comprehension with two changes: it walks <code>self.renters</code> instead of <code>self.apartments</code>, and it calls one element <code>renter</code> instead of <code>apt</code>. Blanks 2 and 3 call <code>nestly.find_renters</code> and hand it one of the two test functions by its bare name.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. Pass the function, not its result</h2>
+<p><code>nestly.find(is_pet_friendly())</code> looks almost the same as <code>nestly.find(is_pet_friendly)</code>. The extra parentheses call <code>is_pet_friendly</code> too early, before <code>find</code> has an apartment to give it, and the program stops:</p>
+<div class="mlrk-code"><pre>print(nestly.find(is_pet_friendly))
+nestly.find(is_pet_friendly())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]
+Traceback (most recent call last):
+  File "nestly.py", line 37, in &lt;module&gt;
+    nestly.find(is_pet_friendly())
+                ~~~~~~~~~~~~~~~^^
+TypeError: is_pet_friendly() missing 1 required positional argument: 'apt'</pre></div>
+<ul>
+<li>Python works out every argument before it calls a function. On the second line it runs <code>is_pet_friendly()</code> first, and <code>find</code> never starts.</li>
+<li><code>is_pet_friendly()</code> passes nothing for <code>apt</code>, so Python raises a <code>TypeError</code> that names the missing parameter. The <code>~~~^^</code> marks sit under that call, not under <code>find</code>.</li>
+<li>The fix is to remove the parentheses. A callback is passed by its bare name, and the higher-order function adds the parentheses, and the apartment, when it calls it.</li>
+</ul>
+
+<div class="mlrk-card">
+<p><strong>This time the call does pass an apartment, so no argument is missing.</strong> <code>park</code> is Park Pl 4C, which allows pets.</p>
+<div class="mlrk-code"><pre>park = nestly.apartments[2]
+nestly.find(is_pet_friendly(park))</pre></div>
+<p><strong>What happens when this line runs?</strong></p>
+<div id="q-result">
+  <button type="button" class="mlrk-choice" data-a="bool"><code>TypeError: 'bool' object is not callable</code></button>
+  <button type="button" class="mlrk-choice" data-a="park"><code>[Apartment('Park Pl 4C')]</code> comes back</button>
+  <button type="button" class="mlrk-choice" data-a="missing"><code>TypeError: is_pet_friendly() missing 1 required positional argument: 'apt'</code></button>
+  <button type="button" class="mlrk-choice" data-a="works"><code>[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]</code> comes back</button>
+</div>
+<div id="q-resultfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Writing the test inline with <code>lambda</code></h2>
+<p>A test that is one line long and used once still needs a <code>def</code>, a name, and a spot in the file above the call. Someone reading <code>nestly.find(has_two_beds)</code> has to scroll somewhere else to see what the test checks. A <strong><code>lambda</code></strong> writes the function right where it is used:</p>
+<div class="mlrk-code"><pre>print(nestly.find(lambda apt: apt.beds &gt;= 2))
+print(nestly.find(lambda apt: apt.rent &lt; 2000 and apt.pets_ok))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>[Apartment('Elm St 3B'), Apartment('Oak St 2F')]
+[Apartment('Bay St 1A'), Apartment('Park Pl 4C')]</pre></div>
+<ul>
+<li>The parameter comes before the colon. The expression after the colon is what the function returns.</li>
+<li>A <code>lambda</code> holds exactly one expression and has no <code>return</code> keyword. Writing <code>lambda apt: return apt.beds &gt;= 2</code> is a <code>SyntaxError</code>.</li>
+<li><code>lambda apt: apt.beds &gt;= 2</code> does the same job as <code>has_two_beds</code>. The only difference is that the <code>lambda</code> has no name.</li>
+</ul>
+<p>Use a <code>lambda</code> for a short callback used in one place. Once a test needs a second line, or a name to explain what it means, use <code>def</code>. Python's style guide, PEP 8 (Python Enhancement Proposal 8), also says not to store a <code>lambda</code> in a variable, as in <code>is_big = lambda apt: ...</code>. A <code>def</code> does the same job and gives the function a name that shows up in error messages.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Sorting apartments with <code>key=</code></h2>
+<p>Renters want the cheapest apartments first. <code>sorted()</code> can order numbers and strings, but it cannot order apartments, because Python does not know whether one <code>Apartment</code> is less than another:</p>
+<div class="mlrk-code"><pre>print(sorted(nestly.apartments))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Traceback (most recent call last):
+  File "nestly.py", line 31, in &lt;module&gt;
+    print(sorted(nestly.apartments))
+          ~~~~~~^^^^^^^^^^^^^^^^^^^
+TypeError: '&lt;' not supported between instances of 'Apartment' and 'Apartment'</pre></div>
+<p>Sorting a list of just the rents would work, but then you lose track of which apartment each rent belongs to. <code>sorted()</code> solves this with a <code>key</code> parameter that takes a callback. <code>sorted()</code> calls the callback once on each apartment and compares the values it returns:</p>
+<div class="mlrk-code"><pre>def monthly_rent(apt):
+    return apt.rent
+
+
+# a named function
+by_rent = sorted(nestly.apartments, key=monthly_rent)
+print([apt.address for apt in by_rent])
+
+# the same order, with a lambda
+by_rent = sorted(nestly.apartments, key=lambda apt: apt.rent)
+print([apt.address for apt in by_rent])
+
+# reverse=True puts the highest rent first
+priciest = sorted(nestly.apartments, key=lambda apt: apt.rent, reverse=True)
+print([apt.address for apt in priciest])
+
+# min() and max() return the whole apartment
+print(min(nestly.apartments, key=lambda apt: apt.rent))
+print(max(nestly.apartments, key=lambda apt: apt.beds))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>['Bay St 1A', 'Park Pl 4C', 'Elm St 3B', 'Oak St 2F']
+['Bay St 1A', 'Park Pl 4C', 'Elm St 3B', 'Oak St 2F']
+['Oak St 2F', 'Elm St 3B', 'Park Pl 4C', 'Bay St 1A']
+Apartment('Bay St 1A')
+Apartment('Oak St 2F')</pre></div>
+<ul>
+<li><code>sorted()</code> is a built-in higher-order function. <code>key</code> decides the order but never changes the elements, so <code>by_rent</code> holds apartments, not rents. That is why <code>apt.address</code> still works on each one.</li>
+<li><code>key</code> takes a named function or a <code>lambda</code>, written without parentheses, because <code>sorted()</code> calls it itself.</li>
+<li><code>min()</code> and <code>max()</code> take <code>key</code> the same way, and return the whole apartment whose key is smallest or largest.</li>
+</ul>
+
+<div class="mlrk-card">
+<p><strong>Nestly's map view lists apartments by address, A to Z.</strong> Fill in both blanks so each <code>sorted()</code> call returns this order:</p>
+<div class="mlrk-code"><pre>def apt_address(apt):
+    return ____________                 # blank 1
+
+by_address = sorted(nestly.apartments, key=apt_address)
+print([apt.address for apt in by_address])
+
+by_address = sorted(nestly.apartments, key=____________)   # blank 2
+print([apt.address for apt in by_address])</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, both times</div><pre>['Bay St 1A', 'Elm St 3B', 'Oak St 2F', 'Park Pl 4C']</pre></div>
+<ol class="mlrk-steplist">
+<li><div class="mlrk-fillblank"><label for="key-named" class="mlrk-small">Blank 1: what <code>apt_address</code> returns</label><br><input type="text" id="key-named" autocomplete="off" placeholder="Click here to type the return value"></div></li>
+<li><div class="mlrk-fillblank"><label for="key-lambda" class="mlrk-small">Blank 2: a <code>lambda</code> that does the same job as <code>apt_address</code></label><br><input type="text" id="key-lambda" autocomplete="off" placeholder="Click here to type the lambda"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="key-check">Check both</button></div>
+<div id="key-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Both blanks pull the same attribute out of one apartment. Look at the <code>Apartment</code> class's <code>__init__</code> for the attribute that holds <code>'Bay St 1A'</code>. The <code>lambda</code> has the shape <code>lambda parameter: expression</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>8. A function that builds a function</h2>
+<p>A renter types a neighborhood into Nestly's search box, and the app has to find apartments there. <code>find</code> calls its callback with one argument, the apartment, so the callback has no way to receive the neighborhood as a second argument. Writing one test per neighborhood, <code>is_in_harlem</code>, <code>is_in_inwood</code>, and dozens more, brings back the copying that <code>find</code> was meant to remove.</p>
+<p>The answer is a function that builds the test and returns it:</p>
+<div class="mlrk-code"><pre>def in_neighborhood(neighborhood):
+    # the inner function, created on each call
+    def matches(apt):
+        return apt.neighborhood == neighborhood
+    # no parentheses: hands back the function itself
+    return matches
+
+
+# builds the test; no apartment is tested yet
+in_harlem = in_neighborhood('Harlem')
+print(in_harlem)
+
+# find() calls the test later, once per apartment
+print(nestly.find(in_harlem))
+print(nestly.find(in_neighborhood('Inwood')))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>&lt;function in_neighborhood.&lt;locals&gt;.matches at 0x1050c9580&gt;
+[Apartment('Elm St 3B'), Apartment('Park Pl 4C')]
+[Apartment('Bay St 1A'), Apartment('Oak St 2F')]</pre></div>
+<ul>
+<li>A function can be defined inside another function. The inner function, <code>matches</code>, is created each time <code>in_neighborhood</code> runs.</li>
+<li><code>return matches</code> has no parentheses, so it hands back the inner function without calling it. <code>print(in_harlem)</code> shows a function: the <code>matches</code> defined inside <code>in_neighborhood</code>.</li>
+<li>Building the test and running it happen at different times. <code>in_neighborhood('Harlem')</code> builds it, and <code>find</code> calls it later, once per apartment.</li>
+<li><code>in_neighborhood</code> is a higher-order function too, by the second condition: it returns a function.</li>
+</ul>
+
+<div class="mlrk-card" id="hof-activity">
+<p><strong>A higher-order function takes a function as an argument, returns a function, or both.</strong> Each of the seven chips is a call to one function: the one named just before the outer parentheses. Drag each chip into the box that says whether that function is higher-order, and which condition it meets.</p>
+<div class="mlrk-drag-source" id="hof-chips">
+  <span class="mlrk-draggable" id="chip-find"><code>nestly.find(is_pet_friendly)</code></span>
+  <span class="mlrk-draggable" id="chip-sorted"><code>sorted(nestly.apartments, key=monthly_rent)</code></span>
+  <span class="mlrk-draggable" id="chip-factory"><code>in_neighborhood('Harlem')</code></span>
+  <span class="mlrk-draggable" id="chip-pred"><code>is_pet_friendly(park)</code></span>
+  <span class="mlrk-draggable" id="chip-closure"><code>in_harlem(park)</code></span>
+  <span class="mlrk-draggable" id="chip-max"><code>max(nestly.apartments, key=lambda apt: apt.beds)</code></span>
+  <span class="mlrk-draggable" id="chip-len"><code>len(nestly.apartments)</code></span>
+</div>
+<div class="mlrk-grid">
+  <div class="mlrk-dropzone" id="zone-takes"><strong>Higher-order: takes a function</strong></div>
+  <div class="mlrk-dropzone" id="zone-returns"><strong>Higher-order: returns a function</strong></div>
+  <div class="mlrk-dropzone" id="zone-not"><strong>Not higher-order</strong></div>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="hof-check">Check my answers</button></div>
+<div id="hof-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>For each call, look at what goes into the parentheses and what comes back out. A function name with no parentheses after it, or a <code>lambda</code>, means a function is going in. A call that hands back something you can call later means a function is coming out. An apartment, a list, <code>True</code>, or a number going in or out does not count.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>9. Closures: the variable that stays behind</h2>
+<p>A function's parameters normally disappear when the function returns. <code>in_neighborhood('Harlem')</code> has already returned by the time <code>find</code> calls <code>in_harlem</code>, and yet <code>in_harlem</code> still compares each apartment's neighborhood with <code>'Harlem'</code>. So where does <code>'Harlem'</code> live?</p>
+<p>It lives with the inner function. When an inner function uses a variable from the function around it, Python keeps that variable for as long as the inner function exists. The inner function together with the variables it keeps is a <strong>closure</strong>, and the inner function is said to <em>close over</em> those variables. <code>matches</code> closes over <code>neighborhood</code>.</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 880 510" role="img" aria-labelledby="closureTitle closureDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="closureTitle">Two calls to in_neighborhood make two closures, each keeping its own neighborhood</title>
+  <desc id="closureDesc">On the left are two names, in_harlem and in_inwood. Each one points to its own function box on the right. Both function boxes hold the same code, return apt.neighborhood == neighborhood. Inside the first box is a kept variable, neighborhood equals 'Harlem', labelled as kept after in_neighborhood('Harlem') returned. Inside the second box is a kept variable, neighborhood equals 'Inwood', labelled as kept after in_neighborhood('Inwood') returned. A note at the bottom says that find calls each function later, once per apartment, and each one reads its own neighborhood.</desc>
+  <defs>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#261F1D"/>
+    </marker>
+  </defs>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="440" y="30" text-anchor="middle" font-size="21" font-weight="700" fill="#261F1D">Two calls, two closures, each with its own neighborhood</text>
+
+    <rect x="20" y="114" width="190" height="52" rx="10" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="115" y="147" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">in_harlem</text>
+    <line x1="210" y1="140" x2="316" y2="140" stroke="#261F1D" stroke-width="2.5" marker-end="url(#arrowHead)"/>
+
+    <rect x="320" y="50" width="540" height="180" rx="12" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="340" y="80" font-size="18" font-weight="700" fill="#1E659D">function matches</text>
+    <text x="340" y="112" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="18" font-weight="700" fill="#261F1D">return apt.neighborhood == neighborhood</text>
+    <rect x="340" y="128" width="500" height="84" rx="8" fill="#FFEECA" stroke="#83671C" stroke-width="2"/>
+    <text x="356" y="162" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">neighborhood = 'Harlem'</text>
+    <text x="356" y="194" font-size="17" fill="#675116">kept after in_neighborhood('Harlem') returned</text>
+
+    <rect x="20" y="324" width="190" height="52" rx="10" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="115" y="357" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">in_inwood</text>
+    <line x1="210" y1="350" x2="316" y2="350" stroke="#261F1D" stroke-width="2.5" marker-end="url(#arrowHead)"/>
+
+    <rect x="320" y="260" width="540" height="180" rx="12" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="340" y="290" font-size="18" font-weight="700" fill="#1E659D">function matches</text>
+    <text x="340" y="322" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="18" font-weight="700" fill="#261F1D">return apt.neighborhood == neighborhood</text>
+    <rect x="340" y="338" width="500" height="84" rx="8" fill="#FFEECA" stroke="#83671C" stroke-width="2"/>
+    <text x="356" y="372" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">neighborhood = 'Inwood'</text>
+    <text x="356" y="404" font-size="17" fill="#675116">kept after in_neighborhood('Inwood') returned</text>
+
+    <text x="440" y="488" text-anchor="middle" font-size="18" fill="#261F1D">find() calls each function later, once per apartment. Each one reads its own neighborhood.</text>
+  </g>
+</svg>
+
+<div class="mlrk-code"><pre>in_harlem = in_neighborhood('Harlem')
+in_inwood = in_neighborhood('Inwood')
+
+park = nestly.apartments[2]   # Park Pl 4C, in Harlem
+print(in_harlem(park))
+print(in_inwood(park))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>True
+False</pre></div>
+<ul>
+<li>Each call to <code>in_neighborhood</code> creates a new <code>neighborhood</code> variable and a new <code>matches</code> function that closes over it. <code>in_harlem</code> keeps <code>'Harlem'</code>, and <code>in_inwood</code> keeps <code>'Inwood'</code>. Making <code>in_inwood</code> did not change <code>in_harlem</code>.</li>
+<li>Only the closure can reach the variable it keeps. Outside, <code>print(neighborhood)</code> raises <code>NameError: name 'neighborhood' is not defined. Did you mean: 'in_neighborhood'?</code></li>
+</ul>
+<p>A <code>lambda</code> that uses a variable from the function around it is a closure too. With <code>find</code> in place, Nestly's two original searches shrink to one line each, and each <code>lambda</code> closes over its method's parameter:</p>
+<div class="mlrk-code"><pre>class Listings:
+    # __init__(), add() and find() are unchanged
+
+    def apartments_in(self, neighborhood):
+        return self.find(lambda apt: apt.neighborhood == neighborhood)
+
+    def apartments_under(self, limit):
+        return self.find(lambda apt: apt.rent &lt; limit)</pre></div>
+<p><code>find</code> has no variable called <code>limit</code>. The <code>lambda</code> brings its own, kept from <code>apartments_under</code>, where the <code>lambda</code> was written.</p>
+
+<div class="mlrk-card">
+<p><strong>Nestly adds a budget filter.</strong> <code>nestly</code> holds the same four apartments: Elm St 3B ($2400), Bay St 1A ($1750), Park Pl 4C ($1950), and Oak St 2F ($3100).</p>
+<div class="mlrk-code"><pre>def rent_under(limit):
+    def matches(apt):
+        return apt.rent &lt; limit
+    return matches
+
+
+budget = rent_under(2000)
+print([apt.address for apt in nestly.find(budget)])</pre></div>
+<p><strong>What does the last line print?</strong></p>
+<div id="q-closure">
+  <button type="button" class="mlrk-choice" data-a="nameerror"><code>NameError: name 'limit' is not defined</code></button>
+  <button type="button" class="mlrk-choice" data-a="over"><code>['Elm St 3B', 'Oak St 2F']</code></button>
+  <button type="button" class="mlrk-choice" data-a="right"><code>['Bay St 1A', 'Park Pl 4C']</code></button>
+  <button type="button" class="mlrk-choice" data-a="all"><code>['Elm St 3B', 'Bay St 1A', 'Park Pl 4C', 'Oak St 2F']</code></button>
+</div>
+<div id="q-closurefb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>10. Summary &amp; reflection</h2>
+<p>A function is a value: its name alone is the function, and its name with parentheses is a call. One higher-order method like <code>find(matches)</code> replaces a separate method for every question, because the caller passes the test in as a callback. Pass the function, not its result. A <code>lambda</code> writes a short callback where it is used, and <code>sorted()</code>, <code>min()</code>, and <code>max()</code> take one as their <code>key</code>. A function can also build and return a function, and an inner function that uses its outer function's variable is a closure that keeps the variable after the outer function returns.</p>
+<label for="reflect"><strong>In 3-4 sentences, explain Nestly's budget filter to a teammate who has not seen closures.</strong> What does <code>budget</code> hold, which function calls it, and how can it still compare rents with <code>2000</code> after <code>rent_under()</code> has already returned?</label>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+<details class="mlrk-hint"><summary>Compare with a sample answer (after you write yours)</summary>
+<p><code>rent_under(2000)</code> defines the inner function <code>matches</code> and returns it without calling it, because <code>return matches</code> has no parentheses. So <code>budget</code> holds a function, not <code>True</code> or <code>False</code>. <code>find</code> receives <code>budget</code> as its <code>matches</code> parameter and calls it once per apartment, keeping the ones it returns <code>True</code> for. By then <code>rent_under</code> has returned, but <code>matches</code> uses <code>limit</code>, a variable from the function around it, so <code>matches</code> is a closure and keeps <code>limit</code>, which is <code>2000</code>. Bay St 1A and Park Pl 4C rent for less than 2000, so those two are kept.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>11. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/python-compiler.html" target="_blank" rel="noopener">Python Tutor</a> — paste <code>in_neighborhood</code> and the two calls from section 9 into the editor and step through them. Python Tutor draws each finished call's frame and shows the <code>neighborhood</code> value that each <code>matches</code> function keeps.</li>
+  <li><a href="https://www.youtube.com/watch?v=swU3c34d2NQ" target="_blank" rel="noopener">Programming Terms: Closures</a> (Corey Schafer, 11:43) — a slower walkthrough of closures in Python, with more examples of an inner function keeping its outer function's variables.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "python-functions-as-values-hof";
+  const TITLE = "One Search for Every Question — Callbacks, Higher-Order Functions, and Closures";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  function normalize(s){ return s.trim().toLowerCase().replace(/\s+/g,"").replace(/[‘’“”]/g,"'").replace(/"/g,"'"); }
+  const ONE_MORE = '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+
+  /* ---- section 4: write find_renters and call it twice ---- */
+  const frBtn = document.getElementById("fr-check");
+  const frFb = document.getElementById("fr-fb");
+  K.Scoring.register("act-find-renters", 1, "quiz");
+  let frAttempts = 0, frDone = false;
+  function frBodyOk(v){
+    v = v.replace(/^return/, "");
+    const m = v.match(/^\[([a-z_]\w*)for([a-z_]\w*)inself\.rentersifmatches\(([a-z_]\w*)\)\]$/);
+    return !!m && m[1] === m[2] && m[2] === m[3];
+  }
+  function frCallOk(v, fn, attr){
+    if(v.startsWith("print(") && v.endsWith(")")) v = v.slice(6, -1);
+    if(v === "nestly.find_renters(" + fn + ")") return true;
+    const m = v.match(/^nestly\.find_renters\(lambda([a-z_]\w*):(.*)\)$/);
+    return !!m && m[2] === attr.split("X").join(m[1]);
+  }
+  frBtn.addEventListener("click", function(){
+    if(frDone) return;
+    frAttempts++;
+    const body = normalize(document.getElementById("fr-body").value);
+    const c1 = normalize(document.getElementById("fr-call1").value);
+    const c2 = normalize(document.getElementById("fr-call2").value);
+    const ok1 = frBodyOk(body);
+    const ok2 = frCallOk(c1, "has_pet", "X.has_pet");
+    const ok3 = frCallOk(c2, "big_budget", "X.max_rent>=2000");
+    if(ok1 && ok2 && ok3){
+      K.Scoring.award("act-find-renters", frAttempts === 1 ? 1 : 0.5);
+      frFb.className = "mlrk-feedback mlrk-show mlrk-good";
+      frFb.innerHTML = "<strong>All three correct.</strong> <code>find_renters</code> walks <code>self.renters</code>, calls <code>matches(renter)</code> on each one, and keeps the renters it returns <code>True</code> for. It never names a test, so the same method answers both questions: <code>nestly.find_renters(has_pet)</code> and <code>nestly.find_renters(big_budget)</code>.";
+      frDone = true;
+    } else if(frAttempts >= 2){
+      K.Scoring.award("act-find-renters", 0);
+      frFb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+      frFb.innerHTML = "<strong>Here are the answers:</strong><ol><li><code>[renter for renter in self.renters if matches(renter)]</code></li><li><code>nestly.find_renters(has_pet)</code></li><li><code>nestly.find_renters(big_budget)</code></li></ol>The method walks the renters list and calls <code>matches</code> on each renter. Each call passes a test by its bare name, so <code>find_renters</code> receives the function and calls it once per renter.";
+      frDone = true;
+    } else {
+      let why;
+      if(!ok1){
+        if(/self\.apartments/.test(body)) why = "Blank 1 walks <code>self.apartments</code>, so it would search apartments, not renters. <code>find_renters</code> needs to walk <code>self.renters</code>.";
+        else if(/has_pet|big_budget/.test(body)) why = "Blank 1 names a specific test. The method should call whatever test it receives, through its parameter <code>matches</code>, so that one method answers both questions.";
+        else if(/ifmatches[\]\)]/.test(body) || /ifmatches$/.test(body)) why = "Blank 1 tests <code>matches</code> without calling it. A function on its own always counts as true, so every renter would be kept. Call it on one renter: <code>matches(renter)</code>.";
+        else why = "Blank 1 is not right yet. Start from <code>find</code>'s comprehension, <code>[apt for apt in self.apartments if matches(apt)]</code>, and change which list it walks and what it calls one element.";
+      } else {
+        const bad = !ok2 ? c1 : c2;
+        if(/(has_pet|big_budget)\(/.test(bad)) why = "One of the calls has parentheses after the test's name. That runs the test right away, with no renter, and Python stops with <code>TypeError: has_pet() missing 1 required positional argument: 'renter'</code>. Pass the bare name.";
+        else why = (!ok2 ? "Blank 2" : "Blank 3") + " is not right yet. It calls <code>nestly.find_renters</code> and passes " + (!ok2 ? "<code>has_pet</code>" : "<code>big_budget</code>") + " as the test.";
+      }
+      frFb.className = "mlrk-feedback mlrk-show mlrk-bad";
+      frFb.innerHTML = "<strong>Not yet.</strong> " + why + ONE_MORE;
+    }
+    frFb.setAttribute("tabindex","-1"); frFb.focus();
+  });
+
+  /* ---- section 5: passing a call's result ---- */
+  K.quiz({
+    id: "act-pass-result",
+    buttonSelector: "#q-result .mlrk-choice",
+    feedbackSelector: "#q-resultfb",
+    correct: "bool",
+    answerLabel: "TypeError: 'bool' object is not callable",
+    feedback: {
+      bool: "Python works out the argument first: is_pet_friendly(park) returns True, so find receives True as matches. Inside find, matches(apt) becomes True(apt), and a bool cannot be called. This time the traceback ends inside find, one step away from the line that made the mistake. The fix is the same as before: pass is_pet_friendly, the function.",
+      park: "That would need find to test only Park Pl 4C. But find never receives a function here. is_pet_friendly(park) runs first and returns True, so find receives True as matches. Inside find, matches(apt) tries to call True, and Python stops with a TypeError.",
+      missing: "That is the error for is_pet_friendly() with empty parentheses. Here the call passes park, so no argument is missing, and is_pet_friendly(park) returns True. The trouble comes next: find receives True as matches and tries to call it, which raises a different TypeError.",
+      works: "That is what nestly.find(is_pet_friendly) returns, with no parentheses. Here the parentheses run is_pet_friendly(park) first, so find receives its result, True, instead of the function. find then tries to call True on each apartment, and Python stops with a TypeError."
+    }
+  });
+
+  /* ---- section 7: key= written as a named function and as a lambda ---- */
+  const keyBtn = document.getElementById("key-check");
+  const keyFb = document.getElementById("key-fb");
+  K.Scoring.register("act-sort-key", 1, "quiz");
+  let keyAttempts = 0, keyDone = false;
+  keyBtn.addEventListener("click", function(){
+    if(keyDone) return;
+    keyAttempts++;
+    const named = normalize(document.getElementById("key-named").value).replace(/^return/, "");
+    const lam = normalize(document.getElementById("key-lambda").value).replace(/^key=/, "");
+    const namedOk = named === "apt.address";
+    const lm = lam.match(/^lambda([a-z_]\w*):([a-z_]\w*)\.address$/);
+    const lamOk = !!lm && lm[1] === lm[2];
+    if(namedOk && lamOk){
+      K.Scoring.award("act-sort-key", keyAttempts === 1 ? 1 : 0.5);
+      keyFb.className = "mlrk-feedback mlrk-show mlrk-good";
+      keyFb.innerHTML = "<strong>Both correct.</strong> <code>apt_address</code> and <code>lambda apt: apt.address</code> are the same function, one with a name and one without. <code>sorted()</code> calls whichever one it gets once per apartment, compares the addresses alphabetically, and returns the apartments themselves in that order.";
+      keyDone = true;
+    } else if(keyAttempts >= 2){
+      K.Scoring.award("act-sort-key", 0);
+      keyFb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+      keyFb.innerHTML = "<strong>Here are the answers:</strong> blank 1 is <code>apt.address</code>, and blank 2 is <code>lambda apt: apt.address</code>. Both take one apartment and return its address, which is the value <code>sorted()</code> compares.";
+      keyDone = true;
+    } else {
+      let why;
+      if(!namedOk){
+        why = /address/.test(named) ? "Blank 1 should return the address of the one apartment the function receives, written <code>apt.address</code>." : "Blank 1 returns the wrong value. Sorting A to Z by address means <code>sorted()</code> has to compare addresses, so <code>apt_address</code> returns the apartment's <code>address</code> attribute.";
+      } else if(/^apt_address/.test(lam)){
+        why = "Blank 2 asks for a <code>lambda</code>, not the named function again. Write the same job inline: <code>lambda</code>, a parameter, a colon, and the expression to return.";
+      } else if(/return/.test(lam)){
+        why = "Blank 2 has the word <code>return</code> in it. A <code>lambda</code> returns its one expression automatically, and <code>return</code> inside it is a <code>SyntaxError</code>.";
+      } else if(/^lambda:/.test(lam)){
+        why = "Blank 2's <code>lambda</code> has no parameter. <code>sorted()</code> calls it with one apartment, so it needs a name before the colon, such as <code>apt</code>.";
+      } else {
+        why = "Blank 2 is not right yet. A <code>lambda</code> is written <code>lambda parameter: expression</code>, and the expression should use that same parameter name to read the address.";
+      }
+      keyFb.className = "mlrk-feedback mlrk-show mlrk-bad";
+      keyFb.innerHTML = "<strong>Not yet.</strong> " + why + ONE_MORE;
+    }
+    keyFb.setAttribute("tabindex","-1"); keyFb.focus();
+  });
+
+  /* ---- section 8: which calls are higher-order? ---- */
+  K.dragDrop("#hof-activity", "act-hof-sort");
+  K.selfCheck({
+    buttonSelector: "#hof-check",
+    feedbackSelector: "#hof-fb",
+    mapping: {
+      "chip-find":    {expectedId: "zone-takes",   label: "nestly.find(is_pet_friendly)", expectedLabel: "Higher-order: takes a function (find receives is_pet_friendly and calls it)"},
+      "chip-sorted":  {expectedId: "zone-takes",   label: "sorted(nestly.apartments, key=monthly_rent)", expectedLabel: "Higher-order: takes a function (sorted receives monthly_rent as its key)"},
+      "chip-max":     {expectedId: "zone-takes",   label: "max(nestly.apartments, key=lambda apt: apt.beds)", expectedLabel: "Higher-order: takes a function (max receives the lambda as its key)"},
+      "chip-factory": {expectedId: "zone-returns", label: "in_neighborhood('Harlem')", expectedLabel: "Higher-order: returns a function (it hands back matches without calling it)"},
+      "chip-pred":    {expectedId: "zone-not",     label: "is_pet_friendly(park)", expectedLabel: "Not higher-order (it takes an apartment and returns True or False)"},
+      "chip-closure": {expectedId: "zone-not",     label: "in_harlem(park)", expectedLabel: "Not higher-order (in_harlem is a predicate: an apartment in, True or False out)"},
+      "chip-len":     {expectedId: "zone-not",     label: "len(nestly.apartments)", expectedLabel: "Not higher-order (it takes a list and returns a number)"}
+    }
+  });
+
+  /* ---- section 9: the budget closure ---- */
+  K.quiz({
+    id: "act-closure-predict",
+    buttonSelector: "#q-closure .mlrk-choice",
+    feedbackSelector: "#q-closurefb",
+    correct: "right",
+    answerLabel: "['Bay St 1A', 'Park Pl 4C']",
+    feedback: {
+      right: "rent_under(2000) returns matches without calling it, so budget holds a function. find calls budget once per apartment. rent_under has returned by then, but matches closes over limit, so limit is still 2000. Bay St 1A ($1750) and Park Pl 4C ($1950) rent for less than 2000, so those two are kept.",
+      nameerror: "That would be true if limit disappeared when rent_under returned. It does not: matches uses limit, a variable from the function around it, so matches is a closure and keeps limit for as long as matches exists. When find calls budget, limit is still 2000, and the line prints the two apartments under 2000.",
+      over: "Those are the two apartments that rent for 2000 or more, the ones the test rejects. matches returns apt.rent < limit, and find keeps an apartment only when its callback returns True. So the kept apartments are the cheaper two, Bay St 1A and Park Pl 4C.",
+      all: "That would happen if find kept every apartment. find keeps an apartment only when budget returns True for it, and budget is the matches function holding limit = 2000. Elm St 3B ($2400) and Oak St 2F ($3100) return False, so they are left out."
+    }
+  });
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:20});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically. Select the page text and copy it by hand.";
+  }});
+})();
+</script>
+</body></html>

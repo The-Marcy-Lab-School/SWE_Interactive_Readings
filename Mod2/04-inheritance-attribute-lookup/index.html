@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 45 kg Parcel That Slipped Through — Inheritance and Attribute Lookup</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:880px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+/* Python means nothing without its indentation, so code never wraps; every
+   line here is kept short enough to fit the column without scrolling. */
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code);white-space:pre;word-break:normal;overflow-x:auto}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+.mlrk-card + .mlrk-card, .mlrk-card + details.mlrk-hint{margin-top:1rem}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:100%;max-width:34rem;font-family:var(--mlrk-font-code)}
+.mlrk-fillblank label{display:block;font-weight:700;margin:.6rem 0 .3rem}
+/* Nine definitions, several 40-60 words long: three wider columns keep a
+   flipped card readable instead of two or three words per line. */
+.mlrk-grid.lk-terms{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+/* trace activity: one block per lookup */
+.lk-trace{border-top:2px solid var(--mlrk-gray-300);padding-top:1rem;margin-top:1rem}
+.lk-trace:first-of-type{border-top:none;margin-top:0;padding-top:0}
+.lk-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.lk-chip{border:2px solid var(--mlrk-bg-brand-deep);border-radius:8px;padding:.45rem .8rem;background:var(--mlrk-white);
+  font-family:var(--mlrk-font-code);font-weight:700;cursor:pointer;color:var(--mlrk-text-on-light)}
+.lk-chip:hover:not(:disabled){background:var(--mlrk-bg-light-alt)}
+.lk-chip:disabled{cursor:default;opacity:.6}
+.lk-path{margin:.4rem 0 0}
+/* Python console simulator */
+.lk-console{background:var(--mlrk-bg-dark);color:var(--mlrk-text-on-dark);border-radius:14px;padding:1rem;font-family:var(--mlrk-font-code);font-size:.95rem}
+.lk-console-log{white-space:pre-wrap;word-break:break-word;margin:0 0 .6rem;min-height:4rem;max-height:22rem;overflow-y:auto}
+.lk-console-row{display:flex;gap:.5rem;align-items:center}
+.lk-console-prompt{color:var(--mlrk-gold-500)}
+.lk-console-input{flex:1;background:transparent;border:none;color:var(--mlrk-text-on-dark);font-family:var(--mlrk-font-code);font-size:.95rem}
+.lk-console-input:focus-visible{outline:2px solid var(--mlrk-focus-ring)}
+.lk-console-hint{opacity:.85;font-size:.9rem;font-style:italic;margin:0 0 .6rem}
+/* relationship sorter */
+.lk-sort-row{display:grid;grid-template-columns:1fr;gap:.4rem;padding:.8rem 0;border-top:1px solid var(--mlrk-gray-300)}
+.lk-sort-row:first-child{border-top:none}
+.lk-sort-row select{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .5rem;max-width:22rem;background:var(--mlrk-white)}
+.lk-table{border-collapse:collapse;margin:.8rem 0;width:100%}
+.lk-table th,.lk-table td{border:1px solid var(--mlrk-gray-400);padding:.5rem .7rem;text-align:left;vertical-align:top}
+.lk-table th{background:var(--mlrk-bg-light-alt)}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The 45 kg Parcel That Slipped Through</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. A weight limit that only half the app knew about</h2>
+<p>Hopwell is an app that a neighborhood shipping counter uses to price parcels and print labels. In March the counter stopped taking parcels over 30 kg, because its courier refuses them. A developer added that rule to the <code>FragileParcel</code> class. The app has a second class, <code>ExpressParcel</code>, that someone made by copying <code>FragileParcel</code> and editing the copy. Nobody added the rule there.</p>
+<p>The next week a clerk booked a 45 kg express crate. Here are the two classes the app was running:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The two copied classes</div><pre>class FragileParcel:
+    def __init__(self, recipient, weight_kg, base_rate, padding_fee):
+        if weight_kg &gt; 30:
+            raise ValueError('Hopwell does not ship parcels over 30 kg')
+        self.recipient = recipient
+        self.weight_kg = weight_kg
+        self.base_rate = base_rate
+        self.padding_fee = padding_fee
+
+    def shipping_cost(self):
+        return self.base_rate * self.weight_kg + self.padding_fee
+
+
+class ExpressParcel:
+    def __init__(self, recipient, weight_kg, base_rate):
+        self.recipient = recipient
+        self.weight_kg = weight_kg
+        self.base_rate = base_rate
+
+    def shipping_cost(self):
+        return self.base_rate * self.weight_kg + 12
+
+
+crate = ExpressParcel('Dev Patel', 45, base_rate=3)
+print(crate.shipping_cost())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>147</pre></div>
+<p>The app quoted $147 for a parcel the courier sent straight back. Most of the code in these two classes is the same: the lines that store <code>recipient</code>, <code>weight_kg</code>, and <code>base_rate</code>, and the rate-times-weight part of <code>shipping_cost()</code>. Only a little is different. A fragile parcel stores a padding fee and adds it to the cost. An express parcel adds a $12 rush fee.</p>
+<p>When shared code is copied into every class, a change to it has to be made in every copy, and nothing warns you when a copy is missed. <strong>Inheritance</strong> lets the shared code live in one class, <code>Parcel</code>. Each kind of parcel becomes a class that receives everything <code>Parcel</code> has and writes only what is different about it.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid lk-terms">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Inheritance</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Inheritance</strong><br>Inheritance is a relationship between two classes, where a subclass receives the attributes and methods of a superclass and can add to them.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Superclass (parent class)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Superclass (parent class)</strong><br>A superclass, also called a parent class, is the class being inherited from. In <code>class FragileParcel(Parcel):</code>, the class in the parentheses, <code>Parcel</code>, is the superclass.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Subclass (child class)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Subclass (child class)</strong><br>A subclass, also called a child class, is the class doing the inheriting: <code>class FragileParcel(Parcel):</code> makes <code>FragileParcel</code> a subclass of <code>Parcel</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>super()</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>super()</strong><br><code>super()</code> reaches the superclass from inside a subclass. <code>super().__init__(...)</code> runs the parent's setup, and <code>super().method()</code> runs the parent's version of a method you are overriding.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Overriding</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Overriding</strong><br>Overriding is defining a method in a subclass that already exists on the superclass. The subclass's version is the one that runs.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Class attribute</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Class attribute</strong><br>A class attribute is defined in the class body rather than in <code>__init__</code>, and every instance shares the one copy. A rush fee added to every express parcel lives here: <code>ExpressParcel.RUSH_FEE</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Attribute lookup</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Attribute lookup</strong><br>The order Python searches when code reads an attribute or calls a method: the instance first, then its class, then the superclass, and onward to <code>object</code>. Python uses the first match it finds, which is why a subclass's override runs instead of the parent's version.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>obj.__dict__</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>obj.__dict__</strong><br><code>obj.__dict__</code> holds the attributes stored on one object. Comparing an instance's <code>__dict__</code> with its class's <code>__dict__</code> shows which step of attribute lookup finds a name.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>object</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>object</strong><br><code>object</code> is the class every Python class inherits from, and it is the last place attribute lookup searches.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. One Parcel class, and kinds of parcel that receive it</h2>
+<p><code>Parcel</code> holds everything every parcel shares: the three attributes, the weight limit, the basic cost, a default delivery time of 5 days, and a <code>__repr__</code>. <code>class ExpressParcel(Parcel):</code> makes <code>ExpressParcel</code> a <strong>subclass</strong> of <code>Parcel</code>, and <code>Parcel</code> is its <strong>superclass</strong>. This first version of <code>ExpressParcel</code> has an empty body:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The Parcel class and an empty subclass</div><pre>class Parcel:
+    def __init__(self, recipient, weight_kg, base_rate):
+        if weight_kg &gt; 30:
+            raise ValueError('Hopwell does not ship parcels over 30 kg')
+        self.recipient = recipient
+        self.weight_kg = weight_kg
+        self.base_rate = base_rate
+
+    def shipping_cost(self):
+        return self.base_rate * self.weight_kg
+
+    def days_to_deliver(self):
+        return 5
+
+    def __repr__(self):
+        kind = type(self).__name__
+        return f'{kind}({self.recipient!r}, {self.weight_kg} kg)'
+
+
+class ExpressParcel(Parcel):
+    pass
+
+
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+print(rush.shipping_cost())
+print(rush)
+print(isinstance(rush, ExpressParcel))
+print(isinstance(rush, Parcel))
+
+crate = ExpressParcel('Lee Chen', 45, base_rate=3)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>6
+ExpressParcel('Dev Patel', 2 kg)
+True
+True</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Last line of the traceback</div><pre>ValueError: Hopwell does not ship parcels over 30 kg</pre></div>
+<p>A subclass with nothing in its body receives every method of its superclass, including <code>__init__</code>. So <code>ExpressParcel(...)</code> takes the same three arguments <code>Parcel(...)</code> does, and it runs the same weight check. The 45 kg crate is refused now, and the rule is written only once.</p>
+<p>Three more things in that output:</p>
+<ul>
+<li><code>rush.shipping_cost()</code> is <code>6</code>: the rate, 3, times the weight, 2.</li>
+<li><code>print(rush)</code> shows <code>ExpressParcel(...)</code> even though <code>__repr__</code> is written inside <code>Parcel</code>. Inside that method, <code>self</code> is <code>rush</code>, so <code>type(self).__name__</code>, the name of the instance's own class, is <code>'ExpressParcel'</code>.</li>
+<li>An instance of a subclass is also an instance of its superclass, and <code>isinstance()</code> says <code>True</code> to both.</li>
+</ul>
+
+<h3>Adding an attribute with <code>super().__init__()</code></h3>
+<p>A fragile parcel needs a padding fee. Adding a <code>padding_fee</code> parameter to <code>Parcel.__init__</code> would make every parcel take one, express parcels included. Instead, <code>FragileParcel</code> writes its own <code>__init__</code>, which replaces the one it would have received:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">FragileParcel, first version</div><pre>class FragileParcel(Parcel):
+    def __init__(self, recipient, weight_kg, base_rate, padding_fee):
+        # runs Parcel's __init__: the weight check and three attributes
+        super().__init__(recipient, weight_kg, base_rate)
+        # stores what only a fragile parcel has
+        self.padding_fee = padding_fee
+
+
+box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
+print(box.recipient)
+print(box.padding_fee)
+print(box.shipping_cost())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Ana Ruiz
+4
+6</pre></div>
+<p><strong><code>super()</code></strong> reaches the superclass from inside a subclass. <code>super().__init__(recipient, weight_kg, base_rate)</code> runs <code>Parcel</code>'s <code>__init__</code> on the new instance. That one line runs the weight check and stores the three shared attributes. Then <code>self.padding_fee = padding_fee</code> stores the one thing only a fragile parcel has.</p>
+<p>The last line of output is a problem, though. The cost is <code>6</code>, with no padding fee. <code>FragileParcel</code> has no <code>shipping_cost()</code> of its own, so <code>box</code> uses the one it receives from <code>Parcel</code>, which only multiplies rate by weight. Section 4 fixes that.</p>
+
+<div class="mlrk-card">
+<p><strong>Hopwell is adding refrigerated parcels.</strong> A <code>ColdParcel</code> takes a fourth argument, <code>ice_packs</code>, and stores it. Everything else comes from <code>Parcel</code>.</p>
+<div class="mlrk-code"><pre>class ColdParcel(Parcel):
+    def __init__(self, recipient, weight_kg, base_rate, ice_packs):
+        ____________________________   # line 1
+        ____________________________   # line 2
+
+
+cheese = ColdParcel('Sam Rivera', 2, base_rate=3, ice_packs=3)
+print(cheese.recipient)   # Sam Rivera
+print(cheese.ice_packs)   # 3</pre></div>
+<p><strong>Type the two lines of <code>ColdParcel.__init__</code>.</strong></p>
+<div class="mlrk-fillblank">
+<label for="init-1">Line 1</label>
+<input type="text" id="init-1" autocomplete="off" spellcheck="false" placeholder="Click here to type line 1">
+<label for="init-2">Line 2</label>
+<input type="text" id="init-2" autocomplete="off" spellcheck="false" placeholder="Click here to type line 2">
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="init-check">Check both lines</button></div>
+<div id="init-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Follow the <code>FragileParcel</code> version. One line hands the three shared values to <code>Parcel</code>'s setup. The other stores the value only a cold parcel has.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>4. Overriding a method, and extending one with <code>super()</code></h2>
+<p>An express parcel arrives in 1 day, but <code>ExpressParcel</code> receives <code>Parcel</code>'s <code>days_to_deliver()</code>, which says 5. A subclass fixes that by defining a method with the same name. That is called <strong>overriding</strong>:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">ExpressParcel overrides days_to_deliver()</div><pre>class ExpressParcel(Parcel):
+    def days_to_deliver(self):    # same name as Parcel's method
+        return 1
+
+
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+plain = Parcel('Kim Osei', 2, base_rate=3)
+print(rush.days_to_deliver())
+print(plain.days_to_deliver())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>1
+5</pre></div>
+<p>The subclass's version runs for express parcels. <code>Parcel</code>'s version is unchanged, and it still runs for every parcel that is not an <code>ExpressParcel</code>.</p>
+
+<div class="mlrk-card">
+<p><strong>Suppose the override had been misspelled when it was written:</strong></p>
+<div class="mlrk-code"><pre>class ExpressParcel(Parcel):
+    def days_to_delivr(self):
+        return 1
+
+
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+print(rush.days_to_deliver())</pre></div>
+<p><strong>What does <code>print(rush.days_to_deliver())</code> show?</strong></p>
+<div id="q-typo">
+  <button type="button" class="mlrk-choice" data-a="one"><code>1</code></button>
+  <button type="button" class="mlrk-choice" data-a="five"><code>5</code></button>
+  <button type="button" class="mlrk-choice" data-a="err"><code>AttributeError: 'ExpressParcel' object has no attribute 'days_to_deliver'</code></button>
+</div>
+<div id="q-typofb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<h3>Extending instead of replacing</h3>
+<p>A fragile parcel costs the basic cost plus its padding fee. Writing <code>return self.base_rate * self.weight_kg + self.padding_fee</code> in <code>FragileParcel</code> would copy <code>Parcel</code>'s rule for the basic cost. If Hopwell later changes that rule for every parcel, say with a minimum charge, fragile parcels would keep the old one. That is the weight-limit bug again, in a new place.</p>
+<p>Calling <code>super().shipping_cost()</code> inside the override runs <code>Parcel</code>'s version on the same instance and hands back its result. The override then adds only what is different:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Both subclasses, extending shipping_cost()</div><pre>class FragileParcel(Parcel):
+    def __init__(self, recipient, weight_kg, base_rate, padding_fee):
+        super().__init__(recipient, weight_kg, base_rate)
+        self.padding_fee = padding_fee
+
+    def shipping_cost(self):    # extends Parcel's version
+        return super().shipping_cost() + self.padding_fee
+
+
+class ExpressParcel(Parcel):
+    def shipping_cost(self):    # extends Parcel's version
+        return super().shipping_cost() + 12
+
+    def days_to_deliver(self):  # replaces Parcel's version
+        return 1
+
+
+box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+print(box.shipping_cost())
+print(rush.shipping_cost())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>10
+18</pre></div>
+<p>The same call gives a different result for each kind of parcel: 6 from <code>Parcel</code>, plus 4 for padding, or plus 12 for the rush. An override without <code>super()</code> replaces the parent's version entirely, like <code>days_to_deliver()</code>, where 1 day does not build on 5. An override that calls <code>super()</code> extends the parent's version.</p>
+
+<div class="mlrk-card">
+<p><strong>A cold parcel costs the basic cost plus $2 per ice pack.</strong> <code>ColdParcel</code> already has the <code>__init__</code> you wrote. Fill the blank so its <code>shipping_cost()</code> extends <code>Parcel</code>'s version.</p>
+<div class="mlrk-code"><pre>class ColdParcel(Parcel):
+    # ... __init__ from before ...
+
+    def shipping_cost(self):
+        return ______________________ + 2 * self.ice_packs
+
+
+cheese = ColdParcel('Sam Rivera', 2, base_rate=3, ice_packs=3)
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+print(cheese.shipping_cost())   # 12
+print(rush.shipping_cost())     # 18</pre></div>
+<div class="mlrk-fillblank">
+<label for="ext-input">The blank</label>
+<input type="text" id="ext-input" autocomplete="off" spellcheck="false" placeholder="Click here to type the blank">
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="ext-check">Check</button></div>
+<div id="ext-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>The blank should be <code>Parcel</code>'s answer for the basic cost, 6, reached from inside <code>ColdParcel</code>. Look at how <code>FragileParcel.shipping_cost()</code> gets it.</p>
+</details>
+
+<h3>One test per kind of parcel</h3>
+<p>Each subclass can break its own override without touching the others. A test of <code>Parcel.shipping_cost()</code> still passes when <code>FragileParcel</code> stops adding its fee. So write one test per subclass, each making the same call with the same rate and weight, so the expected results differ by exactly what each subclass adds:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">tests/test_parcels.py</div><pre>from parcels import Parcel, FragileParcel, ExpressParcel
+
+
+def test_a_parcel_charges_the_base_rate():
+    plain = Parcel('Kim Osei', 2, base_rate=3)
+    assert plain.shipping_cost() == 6
+
+
+def test_a_fragile_parcel_adds_the_padding_fee():
+    box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
+    assert box.shipping_cost() == 10
+
+
+def test_an_express_parcel_adds_the_rush_fee():
+    rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+    assert rush.shipping_cost() == 18</pre></div>
+<p>If someone changes <code>FragileParcel.shipping_cost()</code> to <code>return self.padding_fee</code>, only the fragile test fails, and its name says which subclass broke:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Part of the pytest output</div><pre>tests/test_parcels.py .F.                            [100%]
+
+========================= FAILURES =========================
+________ test_a_fragile_parcel_adds_the_padding_fee ________
+
+    def test_a_fragile_parcel_adds_the_padding_fee():
+        box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
+&gt;       assert box.shipping_cost() == 10
+E       AssertionError: assert 4 == 10</pre></div>
+</section>
+
+<section class="mlrk-section">
+<h2>5. A fee every express parcel shares</h2>
+<p>Every express parcel adds the same $12 rush fee, but <code>ExpressParcel.shipping_cost()</code> writes it as a bare <code>12</code>. Nothing on that line says what the 12 is for, and a receipt that lists the fee on its own line would have to type <code>12</code> again.</p>
+<p>Storing it in <code>__init__</code> as <code>self.rush_fee = 12</code> gives the fee a name, but gives every parcel its own copy. When the fee goes up to $15, every express parcel already booked still holds 12. Hopwell would charge two different rush fees on the same day, or someone would have to update every existing parcel one at a time.</p>
+<p>The fee is a fact about express parcels in general, not about one parcel, so it belongs to the class. A <strong>class attribute</strong> is assigned in the class body, outside any method. There is one copy, and the class owns it:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">ExpressParcel with a class attribute</div><pre>class ExpressParcel(Parcel):
+    RUSH_FEE = 12    # class attribute: one copy for every express parcel
+
+    def shipping_cost(self):
+        return super().shipping_cost() + ExpressParcel.RUSH_FEE
+
+    def days_to_deliver(self):
+        return 1
+
+
+rush = ExpressParcel('Dev Patel', 2, base_rate=3)
+crate = ExpressParcel('Lee Chen', 10, base_rate=3)
+
+ExpressParcel.RUSH_FEE = 15
+
+print(rush.shipping_cost())
+print(crate.shipping_cost())
+print(rush.RUSH_FEE)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>21
+45
+15</pre></div>
+<p>Both parcels were booked before the fee changed, and both now charge the new $15. Each call to <code>shipping_cost()</code> reads <code>ExpressParcel.RUSH_FEE</code> at that moment, and there is only one of it. The name is in capital letters because the fee is a <strong>constant</strong>: a value the program reads but does not change while it runs. Code reads a class attribute through the class name, <code>ExpressParcel.RUSH_FEE</code>, so a reader can see at a glance that the value is shared.</p>
+<p>The last line, <code>rush.RUSH_FEE</code>, also printed 15, even though <code>rush</code> never stored a fee. Section 6 explains how Python found it.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Where Python looks when you write <code>box.something</code></h2>
+<p>The names you can reach through <code>box</code> are stored in different places. <code>recipient</code> is stored on the instance. <code>shipping_cost()</code> is defined on both <code>FragileParcel</code> and <code>Parcel</code>. <code>__repr__()</code> is defined only on <code>Parcel</code>. Python needs a rule for where to look, and for which version runs when two classes define the same name.</p>
+<p>The rule is <strong>attribute lookup</strong>. When code reads <code>box.something</code>, Python searches the instance first, then its class, then the superclass, then <code>object</code>. It uses the first match it finds and stops searching. <code>obj.__dict__</code> shows what one place holds, so comparing them shows where each search stops:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Comparing each place's __dict__</div><pre>box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
+
+print(box.__dict__)
+print('shipping_cost' in box.__dict__)
+print('shipping_cost' in FragileParcel.__dict__)
+print('__repr__' in FragileParcel.__dict__)
+print('__repr__' in Parcel.__dict__)
+print('__ne__' in Parcel.__dict__)
+print('__ne__' in object.__dict__)
+print(box.blah)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>{'recipient': 'Ana Ruiz', 'weight_kg': 2, 'base_rate': 3, 'padding_fee': 4}
+False
+True
+False
+True
+False
+True</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Last line of the traceback</div><pre>AttributeError: 'FragileParcel' object has no attribute 'blah'</pre></div>
+<ul>
+<li><code>box.__dict__</code> holds only the four attributes stored on the instance. No methods live there.</li>
+<li><code>shipping_cost</code> is on <code>FragileParcel</code>, so the search stops there and never reaches <code>Parcel</code>'s version. That is why an override wins.</li>
+<li><code>__repr__</code> is not on <code>FragileParcel</code>, so the search goes one step further and finds it on <code>Parcel</code>.</li>
+<li><code>__ne__</code> is the method <code>!=</code> calls. Nobody wrote it. <strong><code>object</code></strong>, the class every class inherits from, supplies it at the last step.</li>
+<li>No step has <code>blah</code>, so Python raises <code>AttributeError</code>.</li>
+</ul>
+<p>The same rule explains <code>rush.RUSH_FEE</code> from section 5: the instance holds no fee, so the search moves to <code>ExpressParcel</code>, finds 15, and stops.</p>
+<p><code>dir(box)</code> is the other tool. It lists every name the search can reach, from every step, while <code>__dict__</code> lists only what one place holds. Section 7 uses both.</p>
+<p>Here is the whole search path for <code>box</code>, with what each place holds:</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 880 742" role="img" aria-labelledby="lkTitle lkDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="lkTitle">The places Python searches for a name read through box, in order</title>
+  <desc id="lkDesc">Four boxes stacked from top to bottom, numbered 1 to 4, with an arrow between each pair labelled "not found here, keep looking". Box 1 is box, the instance, holding recipient, weight_kg, base_rate and padding_fee. Box 2 is FragileParcel, its class, holding __init__ and shipping_cost. Box 3 is Parcel, the superclass, holding __init__, shipping_cost, days_to_deliver and __repr__. Box 4 is object, holding __ne__, __eq__, __str__ and many more. Below box 4, a red box reads "No place has it: AttributeError". To the right of FragileParcel, a dashed grey box shows ExpressParcel holding RUSH_FEE, shipping_cost and days_to_deliver, with a dashed line to Parcel and the note that it is also a subclass of Parcel but is not on box's path, so the search never looks there.</desc>
+  <defs>
+    <marker id="lkArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#261F1D"/>
+    </marker>
+  </defs>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="300" y="30" text-anchor="middle" font-size="21" font-weight="700" fill="#261F1D">Where Python looks for box.something</text>
+
+    <!-- 1: instance -->
+    <rect x="20" y="52" width="560" height="96" rx="12" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <circle cx="56" cy="84" r="18" fill="#FFFFFF" stroke="#2274B5" stroke-width="2"/>
+    <text x="56" y="91" text-anchor="middle" font-size="19" font-weight="700" fill="#1E659D">1</text>
+    <text x="88" y="91" font-size="20" font-weight="700" fill="#261F1D">box <tspan font-weight="400">(the instance)</tspan></text>
+    <text x="88" y="128" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#1E659D">recipient  weight_kg  base_rate  padding_fee</text>
+
+    <line x1="80" y1="150" x2="80" y2="190" stroke="#261F1D" stroke-width="2.5" marker-end="url(#lkArrow)"/>
+    <text x="100" y="177" font-size="17" fill="#261F1D">not found here, keep looking</text>
+
+    <!-- 2: class -->
+    <rect x="20" y="194" width="560" height="96" rx="12" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <circle cx="56" cy="226" r="18" fill="#FFFFFF" stroke="#264326" stroke-width="2"/>
+    <text x="56" y="233" text-anchor="middle" font-size="19" font-weight="700" fill="#204D3C">2</text>
+    <text x="88" y="233" font-size="20" font-weight="700" fill="#261F1D">FragileParcel <tspan font-weight="400">(its class)</tspan></text>
+    <text x="88" y="270" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#204D3C">__init__  shipping_cost</text>
+
+    <line x1="80" y1="292" x2="80" y2="332" stroke="#261F1D" stroke-width="2.5" marker-end="url(#lkArrow)"/>
+    <text x="100" y="319" font-size="17" fill="#261F1D">not found here, keep looking</text>
+
+    <!-- 3: superclass -->
+    <rect x="20" y="336" width="560" height="122" rx="12" fill="#FFEECA" stroke="#83671C" stroke-width="2.5"/>
+    <circle cx="56" cy="368" r="18" fill="#FFFFFF" stroke="#83671C" stroke-width="2"/>
+    <text x="56" y="375" text-anchor="middle" font-size="19" font-weight="700" fill="#675116">3</text>
+    <text x="88" y="375" font-size="20" font-weight="700" fill="#261F1D">Parcel <tspan font-weight="400">(the superclass)</tspan></text>
+    <text x="88" y="412" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#675116">__init__  shipping_cost</text>
+    <text x="88" y="440" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#675116">days_to_deliver  __repr__</text>
+
+    <line x1="80" y1="460" x2="80" y2="500" stroke="#261F1D" stroke-width="2.5" marker-end="url(#lkArrow)"/>
+    <text x="100" y="487" font-size="17" fill="#261F1D">not found here, keep looking</text>
+
+    <!-- 4: object -->
+    <rect x="20" y="504" width="560" height="96" rx="12" fill="#E9EFEB" stroke="#B3BBB0" stroke-width="2.5"/>
+    <circle cx="56" cy="536" r="18" fill="#FFFFFF" stroke="#261F1D" stroke-width="2"/>
+    <text x="56" y="543" text-anchor="middle" font-size="19" font-weight="700" fill="#261F1D">4</text>
+    <text x="88" y="543" font-size="20" font-weight="700" fill="#261F1D">object <tspan font-weight="400">(every class ends here)</tspan></text>
+    <text x="88" y="580" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#261F1D">__ne__  __eq__  __str__  and more</text>
+
+    <line x1="80" y1="602" x2="80" y2="642" stroke="#261F1D" stroke-width="2.5" marker-end="url(#lkArrow)"/>
+    <text x="100" y="629" font-size="17" fill="#261F1D">not found anywhere</text>
+
+    <!-- error -->
+    <rect x="20" y="646" width="560" height="62" rx="12" fill="#F7DFDF" stroke="#C92929" stroke-width="2.5"/>
+    <text x="300" y="684" text-anchor="middle" font-size="19" font-weight="700" fill="#B72525">No place has it: AttributeError</text>
+
+    <!-- sibling subclass, off the path -->
+    <rect x="620" y="194" width="244" height="132" rx="12" fill="#FFFFFF" stroke="#B3BBB0" stroke-width="2.5" stroke-dasharray="8 6"/>
+    <text x="742" y="226" text-anchor="middle" font-size="20" font-weight="700" fill="#261F1D">ExpressParcel</text>
+    <text x="742" y="258" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#261F1D">RUSH_FEE</text>
+    <text x="742" y="284" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#261F1D">shipping_cost</text>
+    <text x="742" y="310" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="17" font-weight="700" style="white-space:pre" fill="#261F1D">days_to_deliver</text>
+    <polyline points="742,326 742,397 582,397" fill="none" stroke="#B3BBB0" stroke-width="2.5" stroke-dasharray="8 6"/>
+    <text x="742" y="430" text-anchor="middle" font-size="17" fill="#261F1D">Also a subclass of Parcel,</text>
+    <text x="742" y="454" text-anchor="middle" font-size="17" fill="#261F1D">but not on box's path.</text>
+    <text x="742" y="478" text-anchor="middle" font-size="17" fill="#261F1D">The search never looks here.</text>
+  </g>
+</svg>
+
+<div class="mlrk-card" id="trace-card">
+<p><strong>Trace three lookups on <code>box</code>, a <code>FragileParcel</code>.</strong> Use the diagram for what each place holds. For each lookup, click the places Python searches, in order, and end at the place where it finds the name. If no place has it, end with <code>AttributeError</code>.</p>
+
+<div class="lk-trace" data-trace="t1">
+<p><strong>1.</strong> <code>box.padding_fee</code></p>
+<div class="lk-chips" role="group" aria-label="Places to search for box.padding_fee"></div>
+<p class="lk-path" aria-live="polite"></p>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn lk-undo">Undo last</button><button type="button" class="mlrk-btn lk-check">Check this trace</button></div>
+<div class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<div class="lk-trace" data-trace="t2">
+<p><strong>2.</strong> <code>box.days_to_deliver()</code></p>
+<div class="lk-chips" role="group" aria-label="Places to search for box.days_to_deliver"></div>
+<p class="lk-path" aria-live="polite"></p>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn lk-undo">Undo last</button><button type="button" class="mlrk-btn lk-check">Check this trace</button></div>
+<div class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<div class="lk-trace" data-trace="t3">
+<p><strong>3.</strong> <code>box.RUSH_FEE</code></p>
+<div class="lk-chips" role="group" aria-label="Places to search for box.RUSH_FEE"></div>
+<p class="lk-path" aria-live="polite"></p>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn lk-undo">Undo last</button><button type="button" class="mlrk-btn lk-check">Check this trace</button></div>
+<div class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Every trace starts at the instance and moves down the numbered boxes one at a time. Stop at the first box that lists the name. <code>box</code> was made from <code>FragileParcel</code>, so only the numbered boxes are on its path.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Exploring an object you did not write</h2>
+<p>Hopwell's label code hands you a <code>label</code> object made by <code>label = make_label(rush)</code>. You do not have its class open, and the label has already been through the printer code, so some of its values may have changed since it was made. Two tools answer what it holds:</p>
+<ul>
+<li><code>label.__dict__</code> shows every attribute stored on the object, with its current value.</li>
+<li><code>dir(label)</code> lists every name lookup can reach: the attributes, the methods from its class, and a long run of names starting with <code>__</code> that <code>object</code> supplies. A name in <code>dir()</code> that is not in <code>__dict__</code> and does not start with an underscore comes from the class. Typing it without parentheses, like <code>label.preview</code>, shows <code>&lt;bound method ...&gt;</code> when it is a method.</li>
+</ul>
+
+<div class="mlrk-card">
+<p><strong>This console holds the real <code>label</code>.</strong> Type <code>label.__dict__</code>, then <code>dir(label)</code>, and press Enter after each. You can also look up any single name, such as <code>label.copies</code>.</p>
+<div class="lk-console">
+<p class="lk-console-hint">This console only answers questions about <code>label</code>. Errors show only the last line of the traceback.</p>
+<pre class="lk-console-log" id="con-log" aria-live="polite"></pre>
+<div class="lk-console-row"><span class="lk-console-prompt" aria-hidden="true">&gt;&gt;&gt;</span><input class="lk-console-input" id="con-input" type="text" autocomplete="off" spellcheck="false" aria-label="Python console input" placeholder="Click here to type, then press Enter"></div>
+</div>
+
+<p style="margin-top:1rem"><strong>Report what <code>label</code> holds right now.</strong></p>
+<div class="mlrk-fillblank">
+<label for="rep-copies">The current value of <code>copies</code></label>
+<input type="text" id="rep-copies" autocomplete="off" spellcheck="false" placeholder="Click here to type a value">
+<label for="rep-voided">The current value of <code>voided</code></label>
+<input type="text" id="rep-voided" autocomplete="off" spellcheck="false" placeholder="Click here to type a value">
+<label for="rep-m1">Three of its methods, one per box</label>
+<input type="text" id="rep-m1" autocomplete="off" spellcheck="false" placeholder="Method name">
+<input type="text" id="rep-m2" autocomplete="off" spellcheck="false" placeholder="Method name" style="margin-top:.4rem" aria-label="Second method name">
+<input type="text" id="rep-m3" autocomplete="off" spellcheck="false" placeholder="Method name" style="margin-top:.4rem" aria-label="Third method name">
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="rep-check">Check my report</button></div>
+<div id="rep-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>The values come from <code>label.__dict__</code>, not from guessing: the label may have been changed after it was made. For methods, look in <code>dir(label)</code> near the end of the list, for names without underscores that are not keys in <code>__dict__</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Is a, or has a?</h2>
+<p>There are two ways to connect classes. One class can inherit from another, or one object can hold another as an attribute. Saying the relationship out loud picks the right one:</p>
+<ul>
+<li><strong>"Is a"</strong> means inheritance. An express parcel is a parcel and shares most of what a parcel has, so <code>ExpressParcel</code> inherits from <code>Parcel</code>.</li>
+<li><strong>"Has a"</strong> means composition. A shipment has a customer and some parcels, but a shipment is not a parcel: it has no weight of its own. So <code>Shipment</code> holds them as attributes.</li>
+</ul>
+<div class="mlrk-code"><pre>class ExpressParcel(Parcel):      # an express parcel is a parcel
+    ...
+
+
+class Shipment:                   # a shipment has a customer and parcels
+    def __init__(self, customer, parcels):
+        self.customer = customer
+        self.parcels = parcels</pre></div>
+<p>A third answer comes up often. Two proposed subclasses that differ only in the value of one attribute should usually be one class with that attribute. A <code>ParcelToCanada</code> and a <code>ParcelToMexico</code> that differ only in where they go are one <code>Parcel</code> class with a <code>destination</code> attribute. Then a new country needs no new class.</p>
+
+<div class="mlrk-card">
+<p><strong>For each pair of classes, choose the relationship.</strong></p>
+<div id="sort-rows">
+  <div class="lk-sort-row">
+    <label for="sort-1"><code>InsuredParcel</code> and <code>Parcel</code>: stores everything a parcel stores, plus an insured value.</label>
+    <select id="sort-1"><option value="">Choose one</option><option value="isa">Is a (inheritance)</option><option value="hasa">Has a (composition)</option><option value="one">One class with an attribute</option></select>
+  </div>
+  <div class="lk-sort-row">
+    <label for="sort-2"><code>Shipment</code> and <code>Parcel</code>: one customer's order, which can contain several parcels.</label>
+    <select id="sort-2"><option value="">Choose one</option><option value="isa">Is a (inheritance)</option><option value="hasa">Has a (composition)</option><option value="one">One class with an attribute</option></select>
+  </div>
+  <div class="lk-sort-row">
+    <label for="sort-3"><code>SmallEnvelope</code> and <code>LargeEnvelope</code>: the same in every way except their size.</label>
+    <select id="sort-3"><option value="">Choose one</option><option value="isa">Is a (inheritance)</option><option value="hasa">Has a (composition)</option><option value="one">One class with an attribute</option></select>
+  </div>
+  <div class="lk-sort-row">
+    <label for="sort-4"><code>Driver</code> and <code>Employee</code>: stores the name and hourly wage every employee stores, plus a license number.</label>
+    <select id="sort-4"><option value="">Choose one</option><option value="isa">Is a (inheritance)</option><option value="hasa">Has a (composition)</option><option value="one">One class with an attribute</option></select>
+  </div>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="sort-check">Check my choices</button></div>
+<div id="sort-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>9. Summary &amp; reflection</h2>
+<p>Shared code lives in a superclass, and each subclass writes only what differs. <code>super().__init__()</code> runs the parent's setup, and <code>super().method()</code> extends the parent's version of a method. A class attribute holds one value every instance shares, such as <code>ExpressParcel.RUSH_FEE</code>. Attribute lookup searches the instance, its class, the superclass, then <code>object</code>, and uses the first match. That is why an override wins. "Is a" means inheritance, and "has a" means composition.</p>
+<label for="reflect"><strong>In 2-3 sentences:</strong> Hopwell's 30 kg check now lives only in <code>Parcel.__init__</code>. A teammate writes <code>ColdParcel.__init__</code> without <code>super().__init__()</code> and stores <code>recipient</code>, <code>weight_kg</code>, <code>base_rate</code>, and <code>ice_packs</code> with four <code>self.</code> lines instead. What happens when a clerk books a 45 kg cold parcel, and why? What would you tell the teammate?</label>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>10. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/visualize.html#code=class%20Parcel%3A%0A%20%20%20%20def%20__init__%28self%2C%20recipient%2C%20weight_kg%2C%20base_rate%29%3A%0A%20%20%20%20%20%20%20%20self.recipient%20%3D%20recipient%0A%20%20%20%20%20%20%20%20self.weight_kg%20%3D%20weight_kg%0A%20%20%20%20%20%20%20%20self.base_rate%20%3D%20base_rate%0A%0A%20%20%20%20def%20shipping_cost%28self%29%3A%0A%20%20%20%20%20%20%20%20return%20self.base_rate%20%2A%20self.weight_kg%0A%0A%0Aclass%20FragileParcel%28Parcel%29%3A%0A%20%20%20%20def%20__init__%28self%2C%20recipient%2C%20weight_kg%2C%20base_rate%2C%20padding_fee%29%3A%0A%20%20%20%20%20%20%20%20super%28%29.__init__%28recipient%2C%20weight_kg%2C%20base_rate%29%0A%20%20%20%20%20%20%20%20self.padding_fee%20%3D%20padding_fee%0A%0A%20%20%20%20def%20shipping_cost%28self%29%3A%0A%20%20%20%20%20%20%20%20return%20super%28%29.shipping_cost%28%29%20%2B%20self.padding_fee%0A%0A%0Abox%20%3D%20FragileParcel%28%27Ana%20Ruiz%27%2C%202%2C%20base_rate%3D3%2C%20padding_fee%3D4%29%0Aprint%28box.shipping_cost%28%29%29%0A&amp;cumulative=false&amp;heapPrimitives=nevernest&amp;mode=edit&amp;origin=opt-frontend.js&amp;py=3&amp;rawInputLstJSON=%5B%5D&amp;textReferences=false" target="_blank" rel="noopener">Python Tutor: step through FragileParcel</a> — this link opens <code>Parcel</code> and <code>FragileParcel</code> already loaded. Step forward and watch <code>super().__init__()</code> fill in the new instance, then watch <code>shipping_cost()</code> call the parent's version.</li>
+  <li><a href="https://www.youtube.com/watch?v=RSl87lqOXDE" target="_blank" rel="noopener">Corey Schafer: Inheritance, Creating Subclasses (20 min)</a> — a longer video that builds a <code>Developer</code> and a <code>Manager</code> on an <code>Employee</code> class, with <code>super().__init__()</code>, overriding, and <code>isinstance()</code>.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "python-inheritance-attribute-lookup";
+  const TITLE = "The 45 kg Parcel That Slipped Through — Inheritance and Attribute Lookup";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  function squash(s){ return s.trim().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,""); }
+  function show(fb, kind, html){
+    fb.className = "mlrk-feedback mlrk-show " + kind;
+    fb.innerHTML = html;
+    fb.setAttribute("tabindex","-1"); fb.focus();
+  }
+  const ONE_MORE = '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+
+  /* ---- section 3: ColdParcel.__init__ ---- */
+  (function(){
+    const in1 = document.getElementById("init-1"), in2 = document.getElementById("init-2");
+    const fb = document.getElementById("init-fb");
+    K.Scoring.register("act-cold-init", 1, "quiz");
+    let tries = 0, done = false;
+    const SUPER_OK = /^super\(\)\.__init__\((recipient=)?recipient,(weight_kg=)?weight_kg,(base_rate=)?base_rate\)$/;
+    const STORE_OK = /^self\.ice_packs=ice_packs$/;
+    const ANSWER = "<code>super().__init__(recipient, weight_kg, base_rate)</code> on one line and <code>self.ice_packs = ice_packs</code> on the other.";
+    function diagnose(lines){
+      const hasSuper = lines.some(l => /super/.test(l));
+      const hasStore = lines.some(l => /ice_packs=/.test(l));
+      for (const l of lines){
+        if (/^super\.__init__/.test(l))
+          return "<code>super</code> needs its parentheses: <code>super()</code>. Without them, Python stops with <code>TypeError: descriptor '__init__' requires a 'super' object but received a 'str'</code>.";
+        if (/^super\(\)\.__init__\(self,/.test(l))
+          return "Leave <code>self</code> out of the call. <code>super().__init__</code> already knows which instance it is setting up, so passing <code>self</code> as well gives Python one argument too many: <code>TypeError: Parcel.__init__() takes 4 positional arguments but 5 were given</code>.";
+        if (/^super\(\)\.__init__\(.*ice_packs/.test(l))
+          return "<code>Parcel.__init__</code> takes only the three shared values. <code>ice_packs</code> belongs to a cold parcel alone, so passing it up raises <code>TypeError: Parcel.__init__() takes 4 positional arguments but 5 were given</code>. Store it yourself on the other line.";
+        if (/^Parcel\.__init__\(/.test(l))
+          return "Calling <code>Parcel.__init__</code> by name can work, but this reading's rule is <code>super().__init__(...)</code>, which reaches the superclass without naming it. Use <code>super()</code>.";
+        if (/^ice_packs=ice_packs$/.test(l))
+          return "<code>ice_packs = ice_packs</code> makes a local variable that disappears when <code>__init__</code> ends. Nothing is stored on the instance, so <code>cheese.ice_packs</code> raises <code>AttributeError: 'ColdParcel' object has no attribute 'ice_packs'</code>. Store it on <code>self</code>.";
+      }
+      if (!hasSuper)
+        return "One line has to run <code>Parcel</code>'s setup. Without it, the instance never gets <code>recipient</code>, <code>weight_kg</code>, or <code>base_rate</code>, so <code>print(cheese.recipient)</code> raises <code>AttributeError: 'ColdParcel' object has no attribute 'recipient'</code>, and the 30 kg check never runs.";
+      if (!hasStore)
+        return "One line has to store the ice packs on the new instance. <code>Parcel</code>'s setup knows nothing about them.";
+      return "Check the spelling and the order of the three values handed to <code>super().__init__</code>: <code>recipient</code>, <code>weight_kg</code>, <code>base_rate</code>, the same order <code>Parcel.__init__</code> takes them.";
+    }
+    document.getElementById("init-check").addEventListener("click", function(){
+      if (done) return;
+      const lines = [squash(in1.value), squash(in2.value)];
+      const ok = (SUPER_OK.test(lines[0]) && STORE_OK.test(lines[1])) || (SUPER_OK.test(lines[1]) && STORE_OK.test(lines[0]));
+      tries++;
+      if (ok){
+        K.Scoring.award("act-cold-init", tries === 1 ? 1 : 0.5);
+        show(fb, "mlrk-good", "<strong>Correct" + (tries > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong> <code>super().__init__(recipient, weight_kg, base_rate)</code> runs <code>Parcel</code>'s setup on the new cold parcel: the weight check, plus the three shared attributes. <code>self.ice_packs = ice_packs</code> stores the one value only a cold parcel has. Either order runs, though putting <code>super()</code> first means the weight check runs before anything else is stored.");
+        done = true;
+      } else if (tries >= 2){
+        K.Scoring.award("act-cold-init", 0);
+        show(fb, "mlrk-reveal", "<strong>Here's the answer:</strong> " + ANSWER + " The first runs <code>Parcel</code>'s setup, including the 30 kg check. The second stores what only a cold parcel has.");
+        done = true;
+      } else {
+        show(fb, "mlrk-bad", "<strong>Not yet.</strong> " + diagnose(lines) + ONE_MORE);
+      }
+    });
+  })();
+
+  /* ---- section 4: the misspelled override ---- */
+  K.quiz({
+    id: "act-typo-override",
+    buttonSelector: "#q-typo .mlrk-choice",
+    feedbackSelector: "#q-typofb",
+    correct: "five",
+    answerLabel: "5",
+    feedback: {
+      five: "<code>days_to_delivr</code> is a new method with a different name, so it overrides nothing. <code>rush.days_to_deliver()</code> asks for <code>days_to_deliver</code>, which <code>ExpressParcel</code> no longer defines, so <code>rush</code> uses the one it receives from <code>Parcel</code>, and that one returns 5. An override has to use exactly the same name as the superclass's method. Python gives no warning, so the app would promise express customers 5 days and nobody would notice.",
+      one: "That would be true if the override worked. It is spelled <code>days_to_delivr</code>, so Python treats it as a separate method that nobody calls. The call asks for <code>days_to_deliver</code>, and the only method with that exact name is <code>Parcel</code>'s, which returns 5.",
+      err: "<code>ExpressParcel</code> does not define <code>days_to_deliver</code>, but it receives one from <code>Parcel</code>. Python only raises <code>AttributeError</code> when no place on the search path has the name, and <code>Parcel</code> has it. So the call quietly returns <code>Parcel</code>'s answer, 5."
+    }
+  });
+
+  /* ---- section 4: extend shipping_cost() with super() ---- */
+  (function(){
+    const inp = document.getElementById("ext-input"), fb = document.getElementById("ext-fb");
+    K.Scoring.register("act-cold-extend", 1, "quiz");
+    let tries = 0, done = false;
+    document.getElementById("ext-check").addEventListener("click", function(){
+      if (done) return;
+      const v = squash(inp.value);
+      tries++;
+      if (v === "super().shipping_cost()"){
+        K.Scoring.award("act-cold-extend", tries === 1 ? 1 : 0.5);
+        show(fb, "mlrk-good", "<strong>Correct" + (tries > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong> <code>super().shipping_cost()</code> runs <code>Parcel</code>'s version on <code>cheese</code> and returns 6, then the override adds 2 for each of the 3 ice packs, for 12. The same call on <code>rush</code> returns 18. Two subclasses, one call, two different results, and the basic-cost rule is still written only in <code>Parcel</code>.");
+        done = true; return;
+      }
+      let why;
+      if (v === "self.shipping_cost()")
+        why = "<code>self.shipping_cost()</code> starts attribute lookup at <code>cheese</code>, finds <code>ColdParcel.shipping_cost</code> first, and calls the very method it is inside. That call does the same, again and again, until Python stops with <code>RecursionError: maximum recursion depth exceeded</code>. <code>super()</code> is what skips past <code>ColdParcel</code> to the parent.";
+      else if (v === "super().shipping_cost")
+        why = "Without parentheses, <code>super().shipping_cost</code> is the method itself, not the number it returns. Adding a number to a method raises <code>TypeError: unsupported operand type(s) for +: 'method' and 'int'</code>. Call it.";
+      else if (v === "Parcel.shipping_cost()")
+        why = "<code>Parcel.shipping_cost()</code> calls the method through the class with no instance, so it has nothing to use as <code>self</code>: <code>TypeError: Parcel.shipping_cost() missing 1 required positional argument: 'self'</code>. <code>super()</code> calls the parent's version on this instance.";
+      else if (/^self\.base_rate\*self\.weight_kg$|^self\.weight_kg\*self\.base_rate$/.test(v))
+        why = "That returns 12 today, but it copies <code>Parcel</code>'s rule for the basic cost into <code>ColdParcel</code>. If Hopwell changes that rule, cold parcels keep the old one, the same kind of bug as the missing weight limit. Reach the parent's version instead of retyping it.";
+      else
+        why = "The blank needs the basic cost, worked out by <code>Parcel</code>'s own <code>shipping_cost()</code>, called on this same instance from inside the subclass.";
+      if (tries >= 2){
+        K.Scoring.award("act-cold-extend", 0);
+        show(fb, "mlrk-reveal", "<strong>Here's the answer:</strong> <code>super().shipping_cost()</code>. It runs <code>Parcel</code>'s version on this instance and returns 6, and the override adds the ice packs on top. " + why);
+        done = true;
+      } else {
+        show(fb, "mlrk-bad", "<strong>Not yet.</strong> " + why + ONE_MORE);
+      }
+    });
+  })();
+
+  /* ---- section 6: trace attribute lookup ---- */
+  (function(){
+    const CHIPS = [
+      ["Parcel","Parcel"], ["object","object"], ["box","box (the instance)"],
+      ["AttributeError","AttributeError"], ["ExpressParcel","ExpressParcel"], ["FragileParcel","FragileParcel"]
+    ];
+    const CANON = ["box","FragileParcel","Parcel","object","AttributeError"];
+    const TRACES = {
+      t1: {
+        name: "padding_fee",
+        expected: ["box"],
+        right: "<code>FragileParcel.__init__</code> stored <code>padding_fee</code> on <code>box</code> itself, so the search stops at the first step. It is in <code>box.__dict__</code>.",
+        notAt: {}
+      },
+      t2: {
+        name: "days_to_deliver",
+        expected: ["box","FragileParcel","Parcel"],
+        right: "<code>box</code> holds only its four attributes, and <code>FragileParcel</code> defines only <code>__init__</code> and <code>shipping_cost</code>. The search reaches <code>Parcel</code>, which defines <code>days_to_deliver</code>, and stops there. The answer is 5.",
+        notAt: {
+          box: "<code>box</code> holds only its four attributes, and <code>days_to_deliver</code> is a method, not something stored on the instance.",
+          FragileParcel: "<code>FragileParcel</code> defines only <code>__init__</code> and <code>shipping_cost</code>. It does not override <code>days_to_deliver</code>."
+        }
+      },
+      t3: {
+        name: "RUSH_FEE",
+        expected: ["box","FragileParcel","Parcel","object","AttributeError"],
+        right: "<code>RUSH_FEE</code> lives on <code>ExpressParcel</code>, and <code>ExpressParcel</code> is not on a fragile parcel's path. So no step has it: Python raises <code>AttributeError: 'FragileParcel' object has no attribute 'RUSH_FEE'</code>.",
+        notAt: {
+          box: "<code>box</code> never stored a rush fee.",
+          FragileParcel: "<code>FragileParcel</code> has no <code>RUSH_FEE</code>.",
+          Parcel: "<code>Parcel</code> has no <code>RUSH_FEE</code> either.",
+          object: "<code>object</code> supplies methods like <code>__ne__</code>, but nothing called <code>RUSH_FEE</code>. When the last step comes up empty, the search ends in an error."
+        }
+      }
+    };
+    function label(p){ return p === "box" ? "box" : p; }
+    document.querySelectorAll(".lk-trace").forEach(function(block){
+      const key = block.dataset.trace, spec = TRACES[key];
+      const id = "act-trace-" + key;
+      K.Scoring.register(id, 1, "quiz");
+      const chipsEl = block.querySelector(".lk-chips"), pathEl = block.querySelector(".lk-path");
+      const fb = block.querySelector(".mlrk-feedback");
+      const undoBtn = block.querySelector(".lk-undo"), checkBtn = block.querySelector(".lk-check");
+      let picked = [], tries = 0, done = false;
+      const buttons = CHIPS.map(function(c){
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "lk-chip"; b.textContent = c[1]; b.dataset.p = c[0];
+        b.addEventListener("click", function(){
+          if (done) return;
+          picked.push(c[0]); render();
+        });
+        chipsEl.appendChild(b);
+        return b;
+      });
+      function render(){
+        pathEl.innerHTML = picked.length
+          ? "<strong>Your trace:</strong> " + picked.map(function(p, i){ return (i + 1) + ". <code>" + label(p) + "</code>"; }).join(", then ")
+          : "<strong>Your trace:</strong> nothing clicked yet.";
+      }
+      render();
+      undoBtn.addEventListener("click", function(){ if (!done){ picked.pop(); render(); } });
+      function why(){
+        if (picked.indexOf("ExpressParcel") !== -1)
+          return "<code>ExpressParcel</code> is not on this path. <code>box</code> was made from <code>FragileParcel</code>, whose superclass is <code>Parcel</code>. <code>ExpressParcel</code> is a sibling subclass of <code>Parcel</code>, and the search never looks at siblings.";
+        if (picked[0] !== "box")
+          return "Attribute lookup always starts at the instance, <code>box</code>, before it looks at any class.";
+        for (let i = 0; i < picked.length; i++){
+          if (picked[i] !== CANON[i])
+            return "The places are always searched in the same order: the instance, its class, the superclass, then <code>object</code>. No step is skipped, and no step is visited twice.";
+        }
+        if (picked.length < spec.expected.length){
+          const last = picked[picked.length - 1];
+          return "The search does not stop at <code>" + label(last) + "</code>, because the name is not there. " + (spec.notAt[last] || "") + " Keep going to the next place.";
+        }
+        if (picked.length > spec.expected.length){
+          const stop = spec.expected[spec.expected.length - 1];
+          return "The search stops sooner, at <code>" + label(stop) + "</code>. Python uses the first match it finds and never looks further.";
+        }
+        return "Compare each place with what the diagram says it holds.";
+      }
+      checkBtn.addEventListener("click", function(){
+        if (done) return;
+        if (!picked.length){ show(fb, "mlrk-bad", "Click at least one place before checking."); return; }
+        tries++;
+        const ok = JSON.stringify(picked) === JSON.stringify(spec.expected);
+        const answer = spec.expected.map(function(p, i){ return (i + 1) + ". <code>" + label(p) + "</code>"; }).join(", then ");
+        if (ok){
+          K.Scoring.award(id, tries === 1 ? 1 : 0.5);
+          show(fb, "mlrk-good", "<strong>Correct" + (tries > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong> " + spec.right);
+          done = true;
+        } else if (tries >= 2){
+          K.Scoring.award(id, 0);
+          show(fb, "mlrk-reveal", "<strong>Here's the trace:</strong> " + answer + ". " + spec.right);
+          done = true;
+        } else {
+          show(fb, "mlrk-bad", "<strong>Not yet.</strong> " + why() + ONE_MORE);
+          picked = []; render();
+        }
+        if (done) buttons.forEach(function(b){ b.disabled = true; });
+      });
+    });
+  })();
+
+  /* ---- section 7: a console that holds the real label ---- */
+  (function(){
+    const log = document.getElementById("con-log"), inp = document.getElementById("con-input");
+    const DICT = "{'tracking': 'HW-20417', 'recipient': 'Dev Patel', 'copies': 2, 'voided': False}";
+    const DIR = "['__class__', '__delattr__', '__dict__', '__dir__', '__doc__', '__eq__', '__firstlineno__', '__format__', '__ge__', '__getattribute__', '__getstate__', '__gt__', '__hash__', '__init__', '__init_subclass__', '__le__', '__lt__', '__module__', '__ne__', '__new__', '__reduce__', '__reduce_ex__', '__repr__', '__setattr__', '__sizeof__', '__static_attributes__', '__str__', '__subclasshook__', '__weakref__', 'copies', 'preview', 'print_label', 'recipient', 'reprint', 'tracking', 'void', 'voided']";
+    const REPR = {
+      "label": "ShippingLabel('HW-20417')",
+      "type(label)": "<class 'labels.ShippingLabel'>",
+      "label.__dict__": DICT, "vars(label)": DICT,
+      "dir(label)": DIR,
+      "label.tracking": "'HW-20417'", "label.recipient": "'Dev Patel'",
+      "label.copies": "2", "label.voided": "False",
+      "label.preview": "<bound method ShippingLabel.preview of ShippingLabel('HW-20417')>",
+      "label.print_label": "<bound method ShippingLabel.print_label of ShippingLabel('HW-20417')>",
+      "label.reprint": "<bound method ShippingLabel.reprint of ShippingLabel('HW-20417')>",
+      "label.void": "<bound method ShippingLabel.void of ShippingLabel('HW-20417')>",
+      "label.preview()": "'HW-20417 to Dev Patel'",
+      "label.print_label()": "'Printing 2 label(s) for HW-20417'"
+    };
+    /* print() shows str() instead of repr(): strings lose their quotes */
+    const PRINTED = {"label.tracking": "HW-20417", "label.recipient": "Dev Patel",
+      "label.preview()": "HW-20417 to Dev Patel", "label.print_label()": "Printing 2 label(s) for HW-20417"};
+    function answer(raw){
+      let c = squash(raw);
+      let printed = false;
+      const m = c.match(/^print\((.*)\)$/);
+      if (m){ c = m[1]; printed = true; }
+      if (c === "label.reprint()" || c === "label.void()")
+        return "(This console only reads the label. Calling " + c + " would change it, so try that in a Python file of your own.)";
+      if (Object.prototype.hasOwnProperty.call(REPR, c))
+        return printed && PRINTED[c] ? PRINTED[c] : REPR[c];
+      const attr = c.match(/^label\.([A-Za-z_][A-Za-z0-9_]*)$/);
+      if (attr) return "AttributeError: 'ShippingLabel' object has no attribute '" + attr[1] + "'";
+      return "(This console only answers questions about label. Try label.__dict__ or dir(label).)";
+    }
+    inp.addEventListener("keydown", function(e){
+      if (e.key !== "Enter") return;
+      const raw = inp.value;
+      if (!raw.trim()) return;
+      if (raw.trim() === "clear"){ log.textContent = ""; inp.value = ""; return; }
+      log.textContent += (log.textContent ? "\n" : "") + ">>> " + raw.trim() + "\n" + answer(raw);
+      log.scrollTop = log.scrollHeight;
+      inp.value = "";
+    });
+  })();
+
+  /* ---- section 7: the report ---- */
+  (function(){
+    const fb = document.getElementById("rep-fb");
+    const METHODS = ["preview","print_label","reprint","void"];
+    K.Scoring.register("act-label-report", 1, "quiz");
+    let tries = 0, done = false;
+    function clean(id){ return squash(document.getElementById(id).value).replace(/^label\./,"").replace(/\(\)$/,""); }
+    document.getElementById("rep-check").addEventListener("click", function(){
+      if (done) return;
+      const copies = clean("rep-copies"), voided = clean("rep-voided");
+      const ms = ["rep-m1","rep-m2","rep-m3"].map(clean);
+      const problems = [];
+      if (copies !== "2"){
+        problems.push(copies === "1"
+          ? "<code>copies</code> may have started at 1, but the label has been through the printer code since it was made. Read the value <code>label.__dict__</code> shows right now."
+          : "<code>copies</code> is not that. Read its value from <code>label.__dict__</code>.");
+      }
+      if (voided !== "False"){
+        problems.push(voided.toLowerCase() === "false"
+          ? "Python writes the value <code>False</code> with a capital F."
+          : "<code>voided</code> is not that. Read its value from <code>label.__dict__</code>.");
+      }
+      const good = ms.filter(function(m){ return METHODS.indexOf(m) !== -1; });
+      const distinct = good.filter(function(m, i){ return good.indexOf(m) === i; });
+      const attrsAsMethods = ms.filter(function(m){ return ["tracking","recipient","copies","voided"].indexOf(m) !== -1; });
+      if (distinct.length < 3){
+        if (attrsAsMethods.length)
+          problems.push("<code>" + attrsAsMethods[0] + "</code> is an attribute: it is a key in <code>label.__dict__</code>. Methods are the names in <code>dir(label)</code> that are not in <code>__dict__</code> and have no underscores.");
+        else if (good.length > distinct.length)
+          problems.push("Name three different methods.");
+        else
+          problems.push("Not every box holds a method <code>label</code> has. Look near the end of <code>dir(label)</code> for names with no underscores that are not keys in <code>__dict__</code>.");
+      }
+      tries++;
+      if (!problems.length){
+        K.Scoring.award("act-label-report", tries === 1 ? 1 : 0.5);
+        show(fb, "mlrk-good", "<strong>Correct" + (tries > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong> <code>label.__dict__</code> gave the current values: <code>copies</code> is 2 and <code>voided</code> is <code>False</code>. The names in <code>dir(label)</code> that are not in <code>__dict__</code> and have no underscores, <code>preview</code>, <code>print_label</code>, <code>reprint</code>, and <code>void</code>, are methods on the <code>ShippingLabel</code> class.");
+        done = true;
+      } else if (tries >= 2){
+        K.Scoring.award("act-label-report", 0);
+        show(fb, "mlrk-reveal", "<strong>Here's the report:</strong> <code>copies</code> is 2 and <code>voided</code> is <code>False</code>, both read from <code>label.__dict__</code>. Its methods are <code>preview</code>, <code>print_label</code>, <code>reprint</code>, and <code>void</code>: the names in <code>dir(label)</code> that are not in <code>__dict__</code> and have no underscores.");
+        done = true;
+      } else {
+        show(fb, "mlrk-bad", "<strong>Not yet.</strong> " + problems.join(" ") + ONE_MORE);
+      }
+    });
+  })();
+
+  /* ---- section 8: is a, has a, or one class ---- */
+  (function(){
+    const fb = document.getElementById("sort-fb");
+    const ROWS = [
+      {id:"sort-1", want:"isa", name:"InsuredParcel and Parcel",
+        why:"An insured parcel is a parcel: it stores everything a parcel stores and adds one thing, so <code>InsuredParcel</code> inherits from <code>Parcel</code>.",
+        hint:{hasa:"Does an insured parcel hold a parcel, or is it one? It has a weight and a recipient of its own.", one:"The two differ by an extra attribute, not by the value of one shared attribute."}},
+      {id:"sort-2", want:"hasa", name:"Shipment and Parcel",
+        why:"A shipment has parcels, but a shipment is not a parcel: it has no weight or rate of its own. So <code>Shipment</code> holds its parcels in an attribute.",
+        hint:{isa:"Ask whether a shipment is a parcel. Does a whole order have one weight and one recipient?", one:"These two classes hold different things. Neither is a variation of the other."}},
+      {id:"sort-3", want:"one", name:"SmallEnvelope and LargeEnvelope",
+        why:"The two would differ only in one value, so one <code>Envelope</code> class with a <code>size</code> attribute covers both, and a new size needs no new class.",
+        hint:{isa:"Two subclasses whose only difference is one value add a class for every value. What could hold the value instead?", hasa:"Neither envelope holds the other."}},
+      {id:"sort-4", want:"isa", name:"Driver and Employee",
+        why:"A driver is an employee: same name and wage, plus a license number. So <code>Driver</code> inherits from <code>Employee</code> and adds one attribute.",
+        hint:{hasa:"Does a driver hold an employee, or is the driver one?", one:"A driver adds a whole new attribute, a license number, not just a different value for an existing one."}}
+    ];
+    const LABEL = {isa:"Is a", hasa:"Has a", one:"One class with an attribute"};
+    K.Scoring.register("act-relationships", 1, "quiz");
+    let tries = 0, done = false;
+    document.getElementById("sort-check").addEventListener("click", function(){
+      if (done) return;
+      const picks = ROWS.map(function(r){ return document.getElementById(r.id).value; });
+      if (picks.some(function(p){ return !p; })){ show(fb, "mlrk-bad", "Choose a relationship for all four pairs before checking."); return; }
+      tries++;
+      const wrong = ROWS.filter(function(r, i){ return picks[i] !== r.want; });
+      if (!wrong.length){
+        K.Scoring.award("act-relationships", tries === 1 ? 1 : 0.5);
+        show(fb, "mlrk-good", "<strong>Correct" + (tries > 1 ? " (2nd try — 0.5 pt)" : " (1st try — 1 pt)") + ".</strong><ul>" + ROWS.map(function(r){ return "<li>" + r.why + "</li>"; }).join("") + "</ul>");
+        done = true;
+      } else if (tries >= 2){
+        K.Scoring.award("act-relationships", 0);
+        show(fb, "mlrk-reveal", "<strong>Here are the answers.</strong><ul>" + ROWS.map(function(r){ return "<li><strong>" + LABEL[r.want] + ":</strong> " + r.why + "</li>"; }).join("") + "</ul>");
+        done = true;
+      } else {
+        const first = wrong[0], picked = picks[ROWS.indexOf(first)];
+        show(fb, "mlrk-bad", "<strong>" + (4 - wrong.length) + " of 4 right so far.</strong> Re-check " + first.name + ": " + (first.hint[picked] || "") + ONE_MORE);
+      }
+      if (done) ROWS.forEach(function(r){ document.getElementById(r.id).disabled = true; });
+    });
+  })();
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically — select the page text and copy manually.";
+  }});
+})();
+</script>
+</body></html>

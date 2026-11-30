@@ -294,25 +294,72 @@
 
   /* drag-and-drop matching: draggable chips into labeled dropzones */
   function dragDrop(container,activityId){
+    // Three ways to place a chip, all ending in the same place(): drag it
+    // with a mouse; click or tap a chip and then a box; or Tab to a chip,
+    // press Enter or Space, Tab to a box, and press Enter or Space again.
+    // The chip bank (.mlrk-drag-source) is a target too, so a misplaced chip
+    // can go back. Drag alone left keyboard and touch users unable to finish.
     const el=typeof container==="string"?$(container):container;
     const draggables=$$(".mlrk-draggable",el);
     const zones=$$(".mlrk-dropzone",el);
+    const bank=$(".mlrk-drag-source",el);
+    const targets=bank?zones.concat([bank]):zones;
     const mark=activity(activityId,()=>draggables.every(d=>d.closest(".mlrk-dropzone")));
+    let held=null;
+    function hold(chip){
+      if(held) held.setAttribute("aria-pressed","false");
+      held=(chip===held)?null:chip;
+      if(held) held.setAttribute("aria-pressed","true");
+    }
+    function place(zone,chip){
+      if(!chip) return;
+      zone.appendChild(chip);
+      chip.setAttribute("aria-pressed","false");
+      if(chip===held) held=null;
+      chip.focus();
+      mark();persist();
+    }
+    const isActivate=e=>e.type==="click"||e.key==="Enter"||e.key===" ";
     draggables.forEach(d=>{
       d.setAttribute("draggable","true");
+      d.setAttribute("tabindex","0");
+      d.setAttribute("role","button");
+      d.setAttribute("aria-pressed","false");
       d.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",d.id);d.setAttribute("aria-grabbed","true")});
       d.addEventListener("dragend",()=>d.setAttribute("aria-grabbed","false"));
+      ["click","keydown"].forEach(t=>d.addEventListener(t,e=>{
+        if(!isActivate(e)) return;
+        // A chip sitting in a box is still pickable; stop the box from
+        // treating this click as "drop the held chip here".
+        e.preventDefault();e.stopPropagation();
+        hold(d);
+      }));
     });
-    zones.forEach(z=>{
+    targets.forEach(z=>{
+      if(z!==bank){
+        z.setAttribute("tabindex","0");
+        const label=$("strong",z);
+        if(label&&!z.hasAttribute("aria-label")) z.setAttribute("aria-label","Box: "+label.textContent.trim());
+      }
       z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("mlrk-over")});
       z.addEventListener("dragleave",()=>z.classList.remove("mlrk-over"));
       z.addEventListener("drop",e=>{
         e.preventDefault();z.classList.remove("mlrk-over");
-        const id=e.dataTransfer.getData("text/plain");
-        const chip=document.getElementById(id);
-        if(chip){z.appendChild(chip);mark();persist()}
+        place(z,document.getElementById(e.dataTransfer.getData("text/plain")));
       });
+      ["click","keydown"].forEach(t=>z.addEventListener(t,e=>{
+        if(!held||!isActivate(e)) return;
+        e.preventDefault();
+        place(z,held);
+      }));
     });
+    if(draggables.length&&!$(".mlrk-dd-howto",el)){
+      const how=document.createElement("p");
+      how.className="mlrk-small mlrk-dd-howto";
+      how.textContent="Drag each chip into a box, or click a chip and then click its box. Keyboard: Tab to a chip, press Enter, then Tab to a box and press Enter.";
+      const first=bank||draggables[0].parentElement;
+      first.parentElement.insertBefore(how,first);
+    }
   }
 
   /* ---------- video completion via YouTube IFrame API ---------- */

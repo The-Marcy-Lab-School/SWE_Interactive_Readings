@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Station That Said It Had Room — Classes, __init__, and self</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:880px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:24rem;font-family:var(--mlrk-font-code)}
+.mlrk-fillblank{margin-top:.5rem;margin-bottom:.5rem}
+.mlrk-fillblank label{display:block;margin-bottom:.3rem}
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code)}
+.mlrk-code pre.ob-tb{white-space:pre}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}.mlrk-fillblank input{width:100%}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The Station That Said It Had Room — Classes, __init__, and self</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. A full station that said it had room</h2>
+<p>Spokes is a city bike-share app. Riders unlock a bike at one docking station and lock it into an open dock at another, so they check the app for open docks before they ride.</p>
+<p>The first version of Spokes kept each station's data in three separate lists, lined up by position. Position 0 in every list is Pier 4, a small station with 3 docks, all of them full. Here is the <code>open_docks</code> script:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">open_docks.py</div><pre>names = ['Pier 4', 'Union Square', 'City Hall']
+capacities = [3, 30, 20]
+bikes_docked = [3, 21, 8]
+
+def spots_left(i):
+    return capacities[i] - bikes_docked[i]
+
+print(f'{names[0]}: {spots_left(0)} open docks')
+
+names.sort()
+
+print(f'{names[1]}: {spots_left(1)} open docks')</pre></div>
+<p>A teammate added <code>names.sort()</code> so the app would list stations in alphabetical order. After the sort, Pier 4 sits at position 1, and the app printed this:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Pier 4: 0 open docks
+Pier 4: 9 open docks</pre></div>
+<p>Riders saw 9 open docks, rode to Pier 4, found every dock taken, and had to ride on to another station with the ride timer still running.</p>
+<p><code>names.sort()</code> moved each name to a new position, but it did not move the capacities or the bike counts. Position 1 now pairs the name Pier 4 with Union Square's numbers: 30 docks and 21 bikes. Python has no way to know the three lists belong together, so nothing raised an error.</p>
+<p>The fix is to keep each station's name, capacity, and bike count together in one object, along with rules like "never accept a bike when every dock is full." In Python, you describe that kind of object with a <strong>class</strong>.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Object-oriented programming (OOP)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Object-oriented programming (OOP)</strong><br>A way of organizing a program around objects. Each object holds its own data and the methods that work on that data.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>encapsulation</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>encapsulation</strong><br>Bundling data together with the methods that work on that data, so the rest of the program changes the data through those methods.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>interface</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>interface</strong><br>The bundle of attributes and methods that the rest of the program uses to work with an object's data.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>class</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>class</strong><br>A blueprint for making objects. The <code>class</code> syntax names the attributes each object will hold and defines the methods it can use. <code>str</code> is a class, and so is <code>Station</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Object (instance)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Object (instance)</strong><br>One thing made from a class. Each instance of the same class holds separate data.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>attribute</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>attribute</strong><br>A piece of data stored on an object, reached with a dot: <code>pier.capacity</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>method</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>method</strong><br>A function defined inside a class. You call it on an object, and it can read and change that object's attributes.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>__init__</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>__init__</strong><br>The method Python runs when you create an instance. It receives the arguments passed to the class and stores them as attributes.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Instantiation</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Instantiation</strong><br>Making an instance by calling the class name, as in <code>Station('Pier 4', capacity=3)</code>. Python runs <code>__init__</code> for you.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>self</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>self</strong><br>The first parameter of every method. It refers to the instance the method was called on: <code>pier.can_return(2)</code> passes <code>pier</code> in as <code>self</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>dunder method</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>dunder method</strong><br>A method whose name begins and ends with two underscores, such as <code>__init__</code>. Python calls these for you at the right moment.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Introspection</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Introspection</strong><br>Asking an object about itself while the program is running, with tools like <code>type()</code> and <code>dir()</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>type(obj)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>type(obj)</strong><br>Returns the class an object was made from. <code>type('hello')</code> returns <code>&lt;class 'str'&gt;</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>dir(obj)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>dir(obj)</strong><br>Returns the names of every attribute you can reach through the object, including its methods.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. Every value is an instance of a class</h2>
+<p>You have used <code>type()</code> to ask Python what kind of value you have:</p>
+<div class="mlrk-code"><pre>print(type('Pier 4'))
+print(type(12))
+print(type(['Pier 4', 'City Hall']))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>&lt;class 'str'&gt;
+&lt;class 'int'&gt;
+&lt;class 'list'&gt;</pre></div>
+<p>The word <code>class</code> in that output means exactly what it says. A <strong>class</strong> is a blueprint for making values of one kind, and every value made from it is an <strong>instance</strong> of that class. <code>'Pier 4'</code> is an instance of the <code>str</code> class, and <code>12</code> is an instance of <code>int</code>.</p>
+<p>A class can be called, like a function, and calling it makes a new instance. You have done this every time you turned a number into a string:</p>
+<div class="mlrk-code"><pre>dock_count = str(12)
+print(dock_count)
+print(type(dock_count))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>12
+&lt;class 'str'&gt;</pre></div>
+<p>Quotes and brackets are shortcuts for making strings and lists. The classes you write yourself have no shortcut, so you always call them by name.</p>
+
+<h3>dir() lists what an instance can do</h3>
+<p>A string can do things a number cannot. <code>'Pier 4'.upper()</code> works, and <code>(12).upper()</code> raises <code>AttributeError: 'int' object has no attribute 'upper'</code>. <code>dir()</code> returns a list of every name you can reach through a value, so you can ask before you try:</p>
+<div class="mlrk-code"><pre>print('upper' in dir('Pier 4'))
+print('upper' in dir(12))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>True
+False</pre></div>
+<p>The full list from <code>dir('Pier 4')</code> starts with names wrapped in double underscores, like <code>'__add__'</code> and <code>'__init__'</code>. These are <strong>dunder methods</strong>, short for "double underscore." Python calls them for you when you use certain operators: writing <code>'Pier' + ' 4'</code> makes Python call <code>__add__</code>. The names at the end of the list, such as <code>'title'</code> and <code>'upper'</code>, are the methods you call yourself.</p>
+<p>Asking a value about itself while the program runs, the way <code>type()</code> and <code>dir()</code> do, is called <strong>introspection</strong>.</p>
+
+<h3>Instances find their methods in their class</h3>
+<p>Every string can use <code>upper()</code> because <code>upper()</code> lives in the <code>str</code> class, and every string is an instance of <code>str</code>. That is why <code>dir(str) == dir('Pier 4')</code> is <code>True</code>. You can even call <code>upper()</code> through the class and hand it the string:</p>
+<div class="mlrk-code"><pre>print(str.upper('Pier 4'))
+print('Pier 4'.upper())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>PIER 4
+PIER 4</pre></div>
+<p>The two lines make the same call. This is Python's rule for calling a method: <strong>when you call a method on a value, Python finds the method in the value's class and passes the value in as the first argument.</strong> <code>'Pier 4'.upper()</code> runs as <code>str.upper('Pier 4')</code>. Nobody writes the long form in a real program, but it shows what the short form does, and your own classes follow the same rule.</p>
+
+<div class="mlrk-card">
+<p><strong>Which line makes exactly the same call as <code>'pier 4'.title()</code>?</strong></p>
+<div id="q-long">
+  <button type="button" class="mlrk-choice" data-a="cls"><code>str.title('pier 4')</code></button>
+  <button type="button" class="mlrk-choice" data-a="bare"><code>title('pier 4')</code></button>
+  <button type="button" class="mlrk-choice" data-a="twice"><code>'pier 4'.title('pier 4')</code></button>
+  <button type="button" class="mlrk-choice" data-a="make"><code>str('pier 4')</code></button>
+</div>
+<div id="q-longfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>4. Writing your own class</h2>
+<p>Strings and lists are classes that come with Python. You can write your own class too, which gives your program a new kind of value with the methods you choose. Start with the smallest class possible:</p>
+<div class="mlrk-code"><pre>class Station:
+    pass
+
+pier = Station()
+park = Station()
+
+print(type(pier))
+print(type(park))
+print(pier is park)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>&lt;class '__main__.Station'&gt;
+&lt;class '__main__.Station'&gt;
+False</pre></div>
+<ul>
+<li><code>class Station:</code> starts the class. Class names use CapWords, like <code>Station</code> or <code>BikeStation</code>. PEP 8, Python's style guide, sets this rule so you can tell a class from a function at a glance.</li>
+<li><code>pass</code> is a placeholder that does nothing. A class body cannot be empty, so <code>pass</code> fills it for now.</li>
+<li><code>Station()</code> calls the class and returns a new instance. Making an instance is called <strong>instantiation</strong>.</li>
+<li><code>__main__.Station</code> means "the <code>Station</code> class defined in the file you ran."</li>
+<li><code>pier is park</code> is <code>False</code> because each call to <code>Station()</code> makes a separate object.</li>
+</ul>
+
+<h3>Attributes</h3>
+<p>An <strong>attribute</strong> is a piece of data stored on an object, and you reach it with a dot. You could add attributes to each instance by hand:</p>
+<div class="mlrk-code"><pre>class Station:
+    pass
+
+pier = Station()
+park = Station()
+
+pier.name = 'Pier 4'
+pier.capacity = 3
+
+park.name = 'Prospect Park West'
+
+print(park.capacity)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — last lines of the traceback</div><pre class="ob-tb">    print(park.capacity)
+          ^^^^^^^^^^^^^
+AttributeError: 'Station' object has no attribute 'capacity'</pre></div>
+<p>Whoever set up <code>park</code> forgot its capacity, and nothing stopped them. The mistake only shows up later, on the line that reads <code>park.capacity</code>. The error names the class and the missing attribute, but it cannot tell you which line forgot to set it. Every station needs the same set of attributes, the same <em>shape</em>, and adding them by hand leaves that to memory.</p>
+
+<h3>__init__ gives every instance the same shape</h3>
+<p><code>__init__</code> is a method you define inside the class, and Python runs it every time you make an instance. It receives the arguments you passed to the class and stores them on the new instance:</p>
+<div class="mlrk-code"><pre>class Station:
+    def __init__(self, name, capacity):
+        self.name = name
+        self.capacity = capacity
+        self.bikes_docked = 0
+
+
+pier = Station('Pier 4', capacity=3)
+park = Station('Prospect Park West', capacity=30)
+
+print(pier.name)
+print(park.capacity)
+print(pier.bikes_docked)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Pier 4
+30
+0</pre></div>
+<p>When Python runs <code>Station('Pier 4', capacity=3)</code>, it first creates a new, empty <code>Station</code> instance. Then it calls <code>__init__</code>, passing the new instance in as <code>self</code>, followed by your two arguments. <code>self.name = name</code> stores the parameter <code>name</code> as an attribute on the instance. <code>self.bikes_docked = 0</code> sets a starting value that does not come from an argument, because a new station opens empty. Finally, Python hands back the finished instance, and <code>pier</code> refers to it.</p>
+<ul>
+<li><code>capacity=3</code> is a keyword argument. A bare <code>3</code> would not say what it means, and the label does.</li>
+<li><code>__init__</code> is a dunder method. You never call it yourself, and it never uses <code>return</code>. Its job is to fill in the instance Python already made.</li>
+<li>In <code>self.name = name</code>, the two <code>name</code>s are different things. <code>self.name</code> is an attribute, and it lasts as long as the instance does. <code>name</code> is a parameter, and it disappears when <code>__init__</code> finishes.</li>
+</ul>
+<p>Every station is now built by the same method, so every station has the same three attributes. Leaving out an argument fails right away, on the line that made the mistake:</p>
+<div class="mlrk-code"><pre>park = Station('Prospect Park West')</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — last lines of the traceback</div><pre class="ob-tb">    park = Station('Prospect Park West')
+TypeError: Station.__init__() missing 1 required positional argument: 'capacity'</pre></div>
+
+<h3>A common mistake: data goes on self</h3>
+<p>An attribute only exists if <code>__init__</code> stores it on <code>self</code>. This version of the class forgets <code>self.</code> on one line:</p>
+<div class="mlrk-code"><pre>class Station:
+    def __init__(self, name, capacity):
+        self.name = name
+        self.capacity = capacity
+        bikes_docked = 0
+
+
+pier = Station('Pier 4', capacity=3)
+print(pier.name)
+print(pier.bikes_docked)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre class="ob-tb">Pier 4
+Traceback (most recent call last):
+    print(pier.bikes_docked)
+          ^^^^^^^^^^^^^^^^^
+AttributeError: 'Station' object has no attribute 'bikes_docked'</pre></div>
+<p>The line <code>bikes_docked = 0</code> makes a variable that only exists while <code>__init__</code> runs. The value is never stored on the instance, so it disappears when <code>__init__</code> finishes, and the <code>AttributeError</code> shows up later, on the line that reads <code>pier.bikes_docked</code>. The rule: <strong>a value lasts beyond <code>__init__</code> only if it is assigned to an attribute of <code>self</code>.</strong></p>
+
+<div class="mlrk-card">
+<p><strong>Put these steps in the order Python does them when it runs <code>pier = Station('Pier 4', capacity=3)</code>.</strong> Click a step to add it to your sequence, and click it again to take it back out.</p>
+<ul class="mlrk-orderlist" id="init-order">
+  <li class="mlrk-orderitem" data-step="store"><span class="mlrk-order-num"></span> <span><code>self.name = name</code> and <code>self.capacity = capacity</code> store the two arguments on the instance</span></li>
+  <li class="mlrk-orderitem" data-step="hand"><span class="mlrk-order-num"></span> <span>Python hands back the finished instance, and <code>pier</code> refers to it</span></li>
+  <li class="mlrk-orderitem" data-step="new"><span class="mlrk-order-num"></span> <span>Python creates a new, empty <code>Station</code> instance</span></li>
+  <li class="mlrk-orderitem" data-step="default"><span class="mlrk-order-num"></span> <span><code>self.bikes_docked = 0</code> gives the station its starting bike count</span></li>
+  <li class="mlrk-orderitem" data-step="call"><span class="mlrk-order-num"></span> <span>Python calls <code>__init__</code>, passing the new instance in as <code>self</code>, then <code>'Pier 4'</code> and <code>3</code></span></li>
+</ul>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="init-check">Check my order</button></div>
+<div id="init-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p><code>__init__</code> needs something to fill in before it can run, and the lines inside <code>__init__</code> run top to bottom.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. Methods and self</h2>
+<p>A <strong>method</strong> is a function defined inside a class. Here is <code>Station</code> with two methods, <code>spots_left()</code> and <code>return_bike()</code>:</p>
+<div class="mlrk-code"><pre>class Station:
+    def __init__(self, name, capacity):
+        self.name = name
+        self.capacity = capacity
+        self.bikes_docked = 0
+
+    def spots_left(self):
+        return self.capacity - self.bikes_docked
+
+    def return_bike(self):
+        if self.spots_left() == 0:
+            print(f'{self.name} is full.')
+            return
+        self.bikes_docked += 1
+
+
+pier = Station('Pier 4', capacity=3)
+pier.return_bike()
+pier.return_bike()
+pier.return_bike()
+pier.return_bike()
+print(pier.spots_left())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Pier 4 is full.
+0</pre></div>
+<ul>
+<li><code>spots_left()</code> reads two attributes of the station it was called on, <code>self.capacity</code> and <code>self.bikes_docked</code>, and returns the difference.</li>
+<li><code>return_bike()</code> is the official way to change <code>bikes_docked</code>. It adds one bike, or refuses and says why when no docks are left. The first three calls filled all 3 docks, so the fourth printed <code>Pier 4 is full.</code></li>
+<li><code>return_bike()</code> calls <code>self.spots_left()</code>. <code>self</code> is the station, so this asks the same station how many docks it has left.</li>
+</ul>
+<p>The station's rule now travels with its data. Any code holding a station can call <code>return_bike()</code> on it and find the rule there, instead of in some other file.</p>
+
+<h3>self is the value before the dot</h3>
+<p>Every method's first parameter is <code>self</code>, but none of the calls put anything in the parentheses for it. Python fills it in by the same rule as <code>'Pier 4'.upper()</code>: it finds the method in the instance's class and passes the instance in as the first argument.</p>
+<div class="mlrk-code"><pre>park = Station('Prospect Park West', capacity=30)
+
+print(park.spots_left())
+print(Station.spots_left(park))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>30
+30</pre></div>
+<p><code>park.spots_left()</code> is a shorter way to write <code>Station.spots_left(park)</code>. Inside the method, <code>self</code> is <code>park</code>, so <code>self.capacity</code> is the park station's capacity. One method definition works for every station, because <code>self</code> is whichever station the method was called on.</p>
+
+<h3>A method that takes arguments</h3>
+<p>A method can take more parameters after <code>self</code>, and the instance still arrives first. This <code>can_return</code> method goes inside the <code>Station</code> class. It answers whether a group of riders can all dock at the station:</p>
+<div class="mlrk-code"><pre>    def can_return(self, riders):
+        return riders &lt;= self.spots_left()</pre></div>
+<div class="mlrk-code"><pre>pier = Station('Pier 4', capacity=3)
+park = Station('Prospect Park West', capacity=30)
+
+pier.return_bike()
+pier.return_bike()
+pier.return_bike()
+
+print(pier.can_return(2))
+print(park.can_return(2))
+print(Station.can_return(park, 2))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>False
+True
+True</pre></div>
+<p>In <code>pier.can_return(2)</code>, <code>pier</code> becomes <code>self</code> and <code>2</code> becomes <code>riders</code>. Pier 4 has no docks left, so the answer is <code>False</code>. The park station has 30, so the same method returns <code>True</code> for it. Written through the class, the instance takes the first slot and the argument you wrote takes the second:</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 880 372" role="img" aria-labelledby="selfTitle selfDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="selfTitle">How pier.can_return(2) fills in self and riders</title>
+  <desc id="selfDesc">Three lines of code, one above the other. First, what you write: pier.can_return(2). Second, what Python runs: Station.can_return(pier, 2). Third, the method definition: def can_return(self, riders). Lines connect pier in the first line to pier in the second, and pier in the second to self in the third. Separate lines connect the argument 2 to the 2 in the second line, and that 2 to riders in the third. The captions say that self is pier, the station before the dot, and riders is 2, the argument you wrote.</desc>
+  <defs>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2274B5"/></marker>
+    <marker id="arrGold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#83671C"/></marker>
+  </defs>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="24" y="66" font-size="19" font-weight="700" fill="#261F1D">You write</text>
+    <text x="24" y="166" font-size="19" font-weight="700" fill="#261F1D">Python runs</text>
+    <text x="24" y="266" font-size="19" font-weight="700" fill="#261F1D">The method gets</text>
+
+    <rect x="273.0" y="40" width="69.6" height="38" rx="7" fill="#DEEAF4" stroke="#2274B5" stroke-width="2"/>
+    <rect x="521.4" y="40" width="26.4" height="38" rx="7" fill="#FFEECA" stroke="#83671C" stroke-width="2"/>
+    <rect x="546.6" y="140" width="69.6" height="38" rx="7" fill="#DEEAF4" stroke="#2274B5" stroke-width="2"/>
+    <rect x="651.0" y="140" width="26.4" height="38" rx="7" fill="#FFEECA" stroke="#83671C" stroke-width="2"/>
+    <rect x="489.0" y="240" width="69.6" height="38" rx="7" fill="#DEEAF4" stroke="#2274B5" stroke-width="2"/>
+    <rect x="593.4" y="240" width="98.4" height="38" rx="7" fill="#FFEECA" stroke="#83671C" stroke-width="2"/>
+
+    <g font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="24" fill="#261F1D">
+      <text x="279.0" y="67" xml:space="preserve">pier</text>
+      <text x="345.6" y="67" xml:space="preserve">.can_return(</text>
+      <text x="527.4" y="67" xml:space="preserve">2</text>
+      <text x="550.8" y="67" xml:space="preserve">)</text>
+      <text x="270.0" y="167" xml:space="preserve">Station.can_return(</text>
+      <text x="552.6" y="167" xml:space="preserve">pier</text>
+      <text x="619.2" y="167" xml:space="preserve">, </text>
+      <text x="657.0" y="167" xml:space="preserve">2</text>
+      <text x="680.4" y="167" xml:space="preserve">)</text>
+      <text x="270.0" y="267" xml:space="preserve">def can_return(</text>
+      <text x="495.0" y="267" xml:space="preserve">self</text>
+      <text x="561.6" y="267" xml:space="preserve">, </text>
+      <text x="599.4" y="267" xml:space="preserve">riders</text>
+      <text x="694.8" y="267" xml:space="preserve">):</text>
+    </g>
+
+    <line x1="307.8" y1="80" x2="581.4" y2="136" stroke="#2274B5" stroke-width="2.5" marker-end="url(#arrBlue)"/>
+    <line x1="534.6" y1="80" x2="664.2" y2="136" stroke="#83671C" stroke-width="2.5" marker-end="url(#arrGold)"/>
+    <line x1="581.4" y1="180" x2="523.8" y2="236" stroke="#2274B5" stroke-width="2.5" marker-end="url(#arrBlue)"/>
+    <line x1="664.2" y1="180" x2="642.6" y2="236" stroke="#83671C" stroke-width="2.5" marker-end="url(#arrGold)"/>
+
+    <text x="270" y="326" font-size="19" font-weight="700" fill="#1E659D">self is pier, the station before the dot.</text>
+    <text x="270" y="356" font-size="19" font-weight="700" fill="#675116">riders is 2, the argument you wrote.</text>
+  </g>
+</svg>
+
+<h3>A method needs a parameter for self</h3>
+<p>Python always passes the instance in, so a method has to have a parameter to receive it. A method defined without one fails as soon as it is called:</p>
+<div class="mlrk-code"><pre>class Station:
+    def __init__(self, name, capacity):
+        self.name = name
+        self.capacity = capacity
+
+    def spots_left():
+        return 0
+
+
+park = Station('Prospect Park West', capacity=30)
+park.spots_left()</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — last lines of the traceback</div><pre class="ob-tb">    park.spots_left()
+    ~~~~~~~~~~~~~~~^^
+TypeError: Station.spots_left() takes 0 positional arguments but 1 was given</pre></div>
+<p>Read the message in two parts. <code>takes 0 positional arguments</code> describes the definition, which lists no parameters. <code>but 1 was given</code> describes the call: the parentheses are empty, but Python passed in <code>park</code> anyway. The one argument it counted is the instance.</p>
+<p><code>self</code> is a name, not a keyword. Python would accept any name for the first parameter, but PEP 8 says to use <code>self</code>, and every Python programmer does.</p>
+
+<div class="mlrk-card">
+<p><strong>This program uses the <code>Station</code> class with <code>spots_left()</code> and <code>return_bike()</code>.</strong></p>
+<div class="mlrk-code"><pre>pier = Station('Pier 4', capacity=3)
+park = Station('Prospect Park West', capacity=30)
+
+pier.return_bike()
+pier.return_bike()
+
+print(pier.spots_left())
+print(park.spots_left())</pre></div>
+<p><strong>What do the two <code>print</code> lines show, and why?</strong></p>
+<div id="q-self">
+  <button type="button" class="mlrk-choice" data-a="own"><code>1</code> then <code>30</code>. <code>self</code> is <code>pier</code> in the first call and <code>park</code> in the second, so each call reads that station's own numbers.</button>
+  <button type="button" class="mlrk-choice" data-a="shared"><code>1</code> then <code>28</code>. The two <code>return_bike()</code> calls raised a bike count that every station shares.</button>
+  <button type="button" class="mlrk-choice" data-a="latest"><code>30</code> then <code>30</code>. <code>self</code> refers to the most recent station made, which is <code>park</code>.</button>
+  <button type="button" class="mlrk-choice" data-a="class"><code>3</code> then <code>30</code>. <code>self</code> is the <code>Station</code> class, so <code>return_bike()</code> changed the class, not <code>pier</code>.</button>
+</div>
+<div id="q-selffb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<div class="mlrk-card">
+<p><strong>Rewrite each call in the long form, <code>ClassName.method(instance, arguments)</code>.</strong> Both calls use the <code>Station</code> class from this section.</p>
+<ol class="mlrk-steplist">
+<li><div class="mlrk-fillblank"><label for="long-1"><code>park.can_return(5)</code> is the same as:</label><input type="text" id="long-1" autocomplete="off" spellcheck="false" placeholder="Click here to type the long form"></div></li>
+<li><div class="mlrk-fillblank"><label for="long-2"><code>pier.return_bike()</code> is the same as:</label><input type="text" id="long-2" autocomplete="off" spellcheck="false" placeholder="Click here to type the long form"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="long-check">Check both</button></div>
+<div id="long-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Start with the class name and a dot, then the method name. Inside the parentheses, the instance from before the dot goes first, and any argument you wrote goes after it.</p>
+</details>
+
+<h3>Your turn: write a class</h3>
+<p>Spokes also rents e-bikes. Each e-bike has an ID, a battery level from 0 to 100, and the number of miles it can go on a full charge. Riders want to know how far a bike will go on the battery it has left. A bike at 80 percent that goes 40 miles on a full charge has 32 miles left.</p>
+<div class="mlrk-code"><pre>class EBike:
+    def __init__(self, bike_id, battery, miles_per_charge):
+        ______________________   # line 1
+        ______________________   # line 2
+        ______________________   # line 3
+
+    def miles_left(self):
+        return ______________________   # line 4
+
+
+bike = EBike('B-1042', battery=80, miles_per_charge=40)
+print(bike.miles_left())
+# 32.0</pre></div>
+<p><strong>Fill in the four lines.</strong> Lines 1 to 3 store the three arguments as attributes. Line 4 is the expression <code>miles_left()</code> returns.</p>
+<div class="mlrk-fillblank"><label for="eb-1">Line 1</label><input type="text" id="eb-1" autocomplete="off" spellcheck="false" placeholder="Click here to type line 1"></div>
+<div class="mlrk-fillblank"><label for="eb-2">Line 2</label><input type="text" id="eb-2" autocomplete="off" spellcheck="false" placeholder="Click here to type line 2"></div>
+<div class="mlrk-fillblank"><label for="eb-3">Line 3</label><input type="text" id="eb-3" autocomplete="off" spellcheck="false" placeholder="Click here to type line 3"></div>
+<div class="mlrk-fillblank"><label for="eb-4">Line 4, after <code>return</code></label><input type="text" id="eb-4" autocomplete="off" spellcheck="false" placeholder="Click here to type the expression"></div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="eb-check">Check my class</button></div>
+<div id="eb-fb" class="mlrk-feedback" tabindex="-1"></div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Each of lines 1 to 3 looks like <code>self.name = name</code> in <code>Station</code>, with one of the three parameter names. For line 4, the battery is a percent, so divide it by 100 before you multiply. A method can only see the bike's data through <code>self</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Why use a class? Encapsulation and the interface</h2>
+<p>The three lists in section 1 drifted apart because nothing tied one station's data together. Dictionaries fix that, since each station's data lives in one record. The rules about that data still live in separate functions:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The dictionary version</div><pre>def make_station(name, capacity):
+    return {'name': name, 'capacity': capacity, 'bikes_docked': 0}
+
+def spots_left(station):
+    return station['capacity'] - station['bikes_docked']
+
+def return_bike(station):
+    if spots_left(station) == 0:
+        print(f"{station['name']} is full.")
+        return
+    station['bikes_docked'] += 1
+
+pier = make_station('Pier 4', 3)
+return_bike(pier)
+return_bike(pier)
+return_bike(pier)
+return_bike(pier)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Pier 4 is full.</pre></div>
+<p>The rule "never accept a bike when every dock is full" is written in <code>return_bike()</code>. But nothing connects the dictionary to that function, so any line anywhere in the program can change the record directly:</p>
+<div class="mlrk-code"><pre>pier['bikes_docked'] += 1
+print(spots_left(pier))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>-1</pre></div>
+<p>That line skipped <code>return_bike()</code>, so the rule never ran, and the app now says Pier 4 has -1 open docks. A teammate looking at <code>pier</code> also has no way to find out that <code>return_bike()</code> exists, because a dictionary only shows its keys. The program works only if every programmer remembers to call <code>return_bike()</code>.</p>
+
+<h3>One place for the data and its rules</h3>
+<p><strong>Encapsulation</strong> is bundling data together with the methods that work on it, so that the class controls how the rest of the program changes that data. <code>Station</code> encapsulates a station's name, capacity, and bike count together with <code>spots_left()</code>, <code>return_bike()</code>, and <code>can_return()</code>. Here are both ways to dock one bike:</p>
+<div class="mlrk-code"><pre># The dictionary version: data in one place, rules in another
+pier = make_station('Pier 4', 3)
+return_bike(pier)
+
+# The class version: the rule is a method of the station
+pier = Station('Pier 4', capacity=3)
+pier.return_bike()</pre></div>
+<p><code>return_bike(pier)</code> only works if you know a function named <code>return_bike</code> exists somewhere and expects this exact shape of dictionary. <code>pier.return_bike()</code> is found through the station itself, and introspection can list it. This comprehension keeps the names in <code>dir(pier)</code> that do not start with double underscores:</p>
+<div class="mlrk-code"><pre>pier = Station('Pier 4', capacity=3)
+print([name for name in dir(pier) if not name.startswith('__')])</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>['bikes_docked', 'can_return', 'capacity', 'name', 'return_bike', 'spots_left']</pre></div>
+<p>Those six names are everything the class gave the station: three attributes and three methods.</p>
+<p>So far, this is an agreement rather than a lock. <code>pier.bikes_docked = 99</code> still works on the class version and goes around the rule. You will learn how a class can refuse a change like that.</p>
+
+<h3>The interface</h3>
+<p>An object's <strong>interface</strong> is the set of attributes and methods the rest of the program uses to work with it. For <code>Station</code>, the interface is <code>name</code>, <code>capacity</code>, <code>bikes_docked</code>, <code>spots_left()</code>, <code>return_bike()</code>, and <code>can_return()</code>.</p>
+<p>The interface also decides how each piece of data is allowed to change. Other code can read <code>bikes_docked</code> at any time, but the only way the interface offers to change it is <code>return_bike()</code>, which adds one bike and refuses when the station is full. So the bike count can only go up one at a time and never past <code>capacity</code>, and a programmer can know that from the class alone, without searching the whole program.</p>
+<p>Thinking in terms of an interface tells you two things about a class:</p>
+<ol>
+<li>Code that uses the class only needs the interface, so it can ignore how the class works inside.</li>
+<li>The class's author can change anything outside the interface, such as how the bike count is stored, without breaking the code that uses the class.</li>
+</ol>
+
+<h3>Dictionary or class?</h3>
+<p>A class is not always the better container. A dictionary still suits data with no behavior of its own, such as a price list:</p>
+<div class="mlrk-code"><pre>PLAN_PRICES = {'single ride': 4.79, 'day pass': 19.0}
+print(PLAN_PRICES['day pass'])</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>19.0</pre></div>
+<p>Nothing needs to happen to <code>PLAN_PRICES</code> except looking up a price by name, and a dictionary already does that. The question to ask is whether the data comes with rules or actions that belong to it. A station has to refuse a bike when it is full, so its data and that rule belong together in a class. A price list has no rule to enforce, so a dictionary is enough.</p>
+
+<div class="mlrk-card">
+<p><strong>Spokes needs to store each of these. Select every one that should be a class instead of a dictionary.</strong></p>
+<div id="dc-opts">
+  <label class="mlrk-selectall-option"><input type="checkbox" class="dc-box" value="rider"> <span>A rider's account, which must refuse to start a ride while the rider owes money</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="dc-box" value="zips"> <span>A table that maps each neighborhood name to its zip code</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="dc-box" value="van"> <span>A delivery van that holds 20 bikes and must refuse to load a 21st</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="dc-box" value="colors"> <span>A table of each station's map pin color</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="dc-box" value="ebike"> <span>An e-bike, which must refuse to unlock when its battery is below 10</span></label>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="dc-submit">Check my answers</button></div>
+<div id="dc-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Summary &amp; reflection</h2>
+<p><code>__init__</code> stores each instance's data on <code>self</code>, so every station has the same shape and its own values. A method receives its instance as <code>self</code> by the same rule <code>str.upper()</code> follows: <code>pier.can_return(2)</code> is <code>Station.can_return(pier, 2)</code>. Here are the two ways to build a station, side by side:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The make_station version</div><pre>def make_station(name, capacity):
+    return {'name': name, 'capacity': capacity, 'bikes_docked': 0}</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">The Station version</div><pre>class Station:
+    def __init__(self, name, capacity):
+        self.name = name
+        self.capacity = capacity
+        self.bikes_docked = 0
+
+    def spots_left(self):
+        return self.capacity - self.bikes_docked
+
+    def return_bike(self):
+        if self.spots_left() == 0:
+            print(f'{self.name} is full.')
+            return
+        self.bikes_docked += 1</pre></div>
+<p style="margin-top:1.2rem"><label for="reflect"><strong>In 2-3 sentences:</strong> both versions store the same three pieces of data. What does the <code>Station</code> class give Spokes that <code>make_station</code> does not? Use the words <em>encapsulation</em> and <em>interface</em>, and say what could go wrong with the dictionary version.</label></p>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/python-compiler.html" target="_blank" rel="noopener">Python Tutor</a> — paste in the <code>Station</code> class and step through it one line at a time. It draws each instance as its own box of attributes, so you can watch <code>self</code> point at <code>pier</code> in one call and at <code>park</code> in the next.</li>
+  <li><a href="https://www.youtube.com/watch?v=ZDa-Z5JzLYM" target="_blank" rel="noopener">Corey Schafer, "Python OOP Tutorial 1: Classes and Instances"</a> (15 min 24 s) — a slower walkthrough of classes, <code>__init__</code>, instance attributes, and methods, including the long form of a method call through the class.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "oop-intro-classes-init-self";
+  const TITLE = "The Station That Said It Had Room — Classes, __init__, and self";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  /* Code answers are case-sensitive (Station is not station), so this only
+     removes spaces and straightens curly quotes. */
+  function squash(s){ return s.trim().replace(/\s+/g,"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"'); }
+  const ONE_MORE = '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+
+  /* ---- section 3: the long form of a string method call ---- */
+  K.quiz({
+    id: "act-long-form-str",
+    buttonSelector: "#q-long .mlrk-choice",
+    feedbackSelector: "#q-longfb",
+    correct: "cls",
+    answerLabel: "str.title('pier 4')",
+    feedback: {
+      cls: "title() lives in the str class, and 'pier 4' is an instance of str. Python finds title in str and passes the string in as the first argument, so 'pier 4'.title() runs as str.title('pier 4'). Both print Pier 4.",
+      bare: "title is not a standalone function. It lives inside the str class, so a bare title('pier 4') raises NameError: name 'title' is not defined. The long form has to name the class first: str.title('pier 4').",
+      twice: "The dot already passes 'pier 4' in as the first argument, so this hands the string over a second time. title() takes no arguments of its own, and Python raises TypeError: str.title() takes no arguments (1 given).",
+      make: "Calling the str class with a string makes a string instance, the same 'pier 4' you started with. It never calls title(), so nothing gets capitalized. The long form names the method too: str.title('pier 4')."
+    }
+  });
+
+  /* ---- section 4: what happens during Station(...) ---- */
+  K.orderSteps("#init-order", {
+    id: "act-init-order",
+    correctOrder: ["new","call","store","default","hand"],
+    feedbackSelector: "#init-fb",
+    checkSelector: "#init-check"
+  });
+
+  /* ---- section 5: what self is in each call ---- */
+  K.quiz({
+    id: "act-self-predict",
+    buttonSelector: "#q-self .mlrk-choice",
+    feedbackSelector: "#q-selffb",
+    correct: "own",
+    answerLabel: "1 then 30, because self is pier in the first call and park in the second",
+    feedback: {
+      own: "In pier.spots_left(), Python passes pier in as self, so self.capacity is 3 and self.bikes_docked is 2, and 3 - 2 is 1. In park.spots_left(), self is park, whose capacity is 30 and whose bike count was never changed, so the answer is 30. There is one spots_left method, and self decides whose data it reads.",
+      shared: "Each instance holds separate data. __init__ ran once for pier and once for park, and each run stored its own bikes_docked on its own self. Both return_bike() calls were made on pier, so only pier's count went up. The park station still has 30 docks open.",
+      latest: "self is not the newest instance. It is the instance before the dot in that particular call. In pier.spots_left(), self is pier, which has 2 bikes in 3 docks, so the first line prints 1.",
+      class: "self is an instance, never the class. Python finds the method in the Station class, but it passes in the instance before the dot. Both return_bike() calls set self.bikes_docked on pier, so pier has 2 bikes and 1 dock left."
+    }
+  });
+
+  /* ---- section 5: rewrite calls in the long form ---- */
+  K.Scoring.register("act-long-form-station", 1, "quiz");
+  let longAttempts = 0, longDone = false;
+  function longMsg(v, want, inst, arg){
+    if(v === want) return null;
+    if(v === "") return "This one is still empty.";
+    if(/self/.test(v)) return "<code>self</code> is the parameter's name inside the method. In a call, you pass the actual station, <code>" + inst + "</code>.";
+    if(/^station\./.test(v)) return "The class is <code>Station</code> with a capital S. Python names are case-sensitive, so <code>station</code> would raise a <code>NameError</code>.";
+    if(arg && v === "Station.can_return(" + arg + "," + inst + ")") return "The instance always takes the first slot, because it fills in <code>self</code>. The argument you wrote comes after it.";
+    if(new RegExp("^" + inst + "\\.").test(v)) return "Keep the dot call out of the long form. The long form starts with the class name, <code>Station</code>, and passes <code>" + inst + "</code> inside the parentheses.";
+    if(/^Station\.[a-z_]+\(\)$/.test(v) || (arg && v === "Station.can_return(" + arg + ")")) return "The instance is missing from the parentheses. Without it, Python has nothing to put in <code>self</code>.";
+    return "The long form is the class name, a dot, the method name, and then parentheses holding the instance first and any other argument after it.";
+  }
+  document.getElementById("long-check").addEventListener("click", function(){
+    if(longDone) return;
+    longAttempts++;
+    const fb = document.getElementById("long-fb");
+    const v1 = squash(document.getElementById("long-1").value);
+    const v2 = squash(document.getElementById("long-2").value);
+    const m1 = longMsg(v1, "Station.can_return(park,5)", "park", "5");
+    const m2 = longMsg(v2, "Station.return_bike(pier)", "pier", null);
+    if(!m1 && !m2){
+      K.Scoring.award("act-long-form-station", longAttempts === 1 ? 1 : 0.5);
+      fb.className = "mlrk-feedback mlrk-show mlrk-good";
+      fb.innerHTML = "<strong>Both correct.</strong> <code>Station.can_return(park, 5)</code> puts <code>park</code> in the <code>self</code> slot and <code>5</code> in <code>riders</code>. <code>Station.return_bike(pier)</code> has only the instance, because <code>return_bike</code> takes nothing besides <code>self</code>. The short form, with the instance before the dot, does exactly this for you.";
+      longDone = true;
+    } else if(longAttempts >= 2){
+      K.Scoring.award("act-long-form-station", 0);
+      fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+      fb.innerHTML = "<strong>Here are the answers:</strong> <code>Station.can_return(park, 5)</code> and <code>Station.return_bike(pier)</code>. Python finds the method in the instance's class and passes the instance in first, as <code>self</code>. Any argument you wrote in the short form comes after it.";
+      longDone = true;
+    } else {
+      fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+      fb.innerHTML = "<strong>" + (m1 && m2 ? "Neither one is right yet." : (m1 ? "The first one is not right yet." : "The second one is not right yet.")) + "</strong><ul>" +
+        (m1 ? "<li>First call: " + m1 + "</li>" : "") + (m2 ? "<li>Second call: " + m2 + "</li>" : "") + "</ul>" + ONE_MORE;
+    }
+    fb.setAttribute("tabindex","-1"); fb.focus();
+  });
+
+  /* ---- section 5: write the EBike class ---- */
+  K.Scoring.register("act-ebike-class", 1, "quiz");
+  let ebAttempts = 0, ebDone = false;
+  const PARAMS = ["bike_id","battery","miles_per_charge"];
+  function checkInitLines(lines){
+    const stored = [], problems = [];
+    lines.forEach(function(v, i){
+      const m = v.match(/^self\.([a-z_]+)=([a-z_]+)$/);
+      if(v === ""){ problems.push("Line " + (i+1) + " is still empty."); return; }
+      if(m && m[1] === m[2] && PARAMS.indexOf(m[1]) !== -1){ stored.push(m[1]); return; }
+      const bare = v.match(/^([a-z_]+)=([a-z_]+)$/);
+      if(bare && PARAMS.indexOf(bare[2]) !== -1){
+        problems.push("Line " + (i+1) + " makes a variable that disappears when <code>__init__</code> finishes. Store the value on <code>self</code>, the instance being built.");
+        return;
+      }
+      if(m && PARAMS.indexOf(m[2]) === -1){
+        problems.push("Line " + (i+1) + " stores <code>" + m[2] + "</code>, which is not one of the parameters. The parameters are <code>bike_id</code>, <code>battery</code>, and <code>miles_per_charge</code>.");
+        return;
+      }
+      problems.push("Line " + (i+1) + " should have the shape <code>self.battery = battery</code>: an attribute on <code>self</code>, an equals sign, and the parameter with the same name.");
+    });
+    const unique = stored.filter(function(x, i){ return stored.indexOf(x) === i; });
+    if(!problems.length && unique.length < 3){
+      const missing = PARAMS.filter(function(p){ return unique.indexOf(p) === -1; });
+      problems.push("Two lines store the same attribute, so <code>" + missing.join("</code> and <code>") + "</code> never gets stored.");
+    }
+    return problems;
+  }
+  function checkReturn(v){
+    v = v.replace(/^return/, "");
+    if(v === "") return "Line 4 is still empty.";
+    if(/(^|[^.a-z_])(battery|miles_per_charge)/.test(v)) return "Line 4 uses a parameter name on its own, with no <code>self</code> in front. The parameters of <code>__init__</code> are gone by the time <code>miles_left()</code> runs. The method reads the bike's data through <code>self</code>.";
+    if(/\/\//.test(v)) return "<code>//</code> throws away everything after the decimal point: <code>80 // 100</code> is <code>0</code>, and <code>1650 // 100</code> is <code>16</code> instead of <code>16.5</code>. Use <code>/</code>.";
+    const expr = v.replace(/self\.battery/g, "(B)").replace(/self\.miles_per_charge/g, "(M)");
+    if(!/^[0-9BM+\-*\/(). ]+$/.test(expr) || !/B/.test(expr) || !/M/.test(expr)) return "Line 4 should combine <code>self.battery</code> and <code>self.miles_per_charge</code> into the miles left.";
+    try{
+      const f = new Function("B", "M", "return (" + expr + ");");
+      const ok = Math.abs(f(80, 40) - 32) < 1e-9 && Math.abs(f(55, 30) - 16.5) < 1e-9;
+      return ok ? null : "Line 4 gives the wrong number. The battery is a percent, so a bike at 80 percent that goes 40 miles on a full charge has 80 / 100 * 40 = 32 miles left.";
+    } catch(e){
+      return "Line 4 is not a complete expression yet. Check that every parenthesis has a partner.";
+    }
+  }
+  document.getElementById("eb-check").addEventListener("click", function(){
+    if(ebDone) return;
+    ebAttempts++;
+    const fb = document.getElementById("eb-fb");
+    const lines = [1,2,3].map(function(n){ return squash(document.getElementById("eb-" + n).value); });
+    const problems = checkInitLines(lines);
+    const r = checkReturn(squash(document.getElementById("eb-4").value));
+    if(r) problems.push(r);
+    if(!problems.length){
+      K.Scoring.award("act-ebike-class", ebAttempts === 1 ? 1 : 0.5);
+      fb.className = "mlrk-feedback mlrk-show mlrk-good";
+      fb.innerHTML = "<strong>Correct.</strong> <code>__init__</code> stores all three arguments on <code>self</code>, so every <code>EBike</code> has the same three attributes. <code>miles_left()</code> reads two of them through <code>self</code>, so <code>bike.miles_left()</code> runs as <code>EBike.miles_left(bike)</code> and returns <code>32.0</code> for this bike and a different answer for a bike with a different battery.";
+      ebDone = true;
+    } else if(ebAttempts >= 2){
+      K.Scoring.award("act-ebike-class", 0);
+      fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+      fb.innerHTML = "<strong>Here's one working answer:</strong><pre>self.bike_id = bike_id\nself.battery = battery\nself.miles_per_charge = miles_per_charge\n\nreturn self.battery / 100 * self.miles_per_charge</pre>Each line of <code>__init__</code> stores one argument on <code>self</code>, so the values outlive the call. <code>miles_left()</code> reads them back through <code>self</code>, which is whichever bike the method was called on.";
+      ebDone = true;
+    } else {
+      fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+      fb.innerHTML = "<strong>Not yet.</strong><ul>" + problems.map(function(p){ return "<li>" + p + "</li>"; }).join("") + "</ul>" + ONE_MORE;
+    }
+    fb.setAttribute("tabindex","-1"); fb.focus();
+  });
+
+  /* ---- section 6: dictionary or class? ---- */
+  K.selectAll({
+    id: "act-dict-or-class",
+    boxSelector: ".dc-box",
+    submitSelector: "#dc-submit",
+    feedbackSelector: "#dc-fb",
+    options: [
+      {value:"rider", label:"A rider's account, which must refuse to start a ride while the rider owes money", correct:true,
+        hint:"Does this data come with a rule that something has to enforce?",
+        explain:"The refusal is a rule that belongs to the account, so a class can hold the balance and a method like start_ride() that enforces it."},
+      {value:"zips", label:"A table that maps each neighborhood name to its zip code", correct:false,
+        hint:"What does a program ever do with this data, other than look something up?",
+        explain:"Looking up a zip code by name is all anyone does with this data. There is no rule to enforce, so a dictionary is enough."},
+      {value:"van", label:"A delivery van that holds 20 bikes and must refuse to load a 21st", correct:true,
+        hint:"This one has a limit. What keeps the program from going past it?",
+        explain:"This is the same rule Station enforces in return_bike(). A load_bike() method on a class keeps the limit next to the count."},
+      {value:"colors", label:"A table of each station's map pin color", correct:false,
+        hint:"Is there any action or rule that goes with a pin color?",
+        explain:"The app only looks a color up by station name. No rule comes with it, so a dictionary fits."},
+      {value:"ebike", label:"An e-bike, which must refuse to unlock when its battery is below 10", correct:true,
+        hint:"Look for a rule that depends on the data itself.",
+        explain:"The unlock rule depends on the bike's own battery, so an unlock() method on the EBike class belongs with that data."}
+    ]
+  });
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:15});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically — select the page text and copy manually.";
+  }});
+})();
+</script>
+</body></html>

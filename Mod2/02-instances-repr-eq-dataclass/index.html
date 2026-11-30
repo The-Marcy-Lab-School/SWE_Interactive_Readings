@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Order Placed Twice — Composition, __repr__, __eq__, and @dataclass</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:900px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:100%;max-width:40rem;font-family:var(--mlrk-font-code)}
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code)}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+/* pytest lines up its report in fixed-width columns, and Python code means
+   nothing without its indentation. Wrapping a long assertion line breaks
+   both, so these blocks scroll sideways inside themselves instead. */
+.mlrk-code pre.fk-wide{white-space:pre;overflow-x:auto;word-break:normal;min-height:0;letter-spacing:-.02em}
+/* The longest code lines here (the __repr__ return lines) run 90 characters,
+   a few pixels past the column at the normal letter spacing. Tightening the
+   spacing a hair keeps them whole without shrinking the type. */
+/* These definitions run 30 to 50 words; two wider columns keep a flipped
+   card from reading two words per line. */
+.mlrk-grid.fk-terms{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.mlrk-choice code{white-space:pre}
+.fk-src summary{cursor:pointer;font-weight:700;margin:.6rem 0}
+.mlrk-orderitem code{white-space:pre}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}.mlrk-grid.fk-terms{grid-template-columns:1fr}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The Order Placed Twice — Composition, __repr__, __eq__, and @dataclass</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. One tap too many</h2>
+<p>Forkful is a food-delivery app: you pick a restaurant and a dish, pay in the app, and a driver brings dinner to your door. One Friday night, Priya Shah's phone froze on the checkout screen, so Priya tapped <strong>Place order</strong> a second time. The kitchen tablet at Thai Basil showed two Pad Thai orders for Priya. The kitchen cooked both, a driver delivered both, and Priya's card was charged $14 twice.</p>
+<p>Forkful's code already had a line meant to stop this. Before adding an order, it asked whether the same order was already in the list. That line never caught the second tap. When Python compares two objects made from your own class, it asks whether they are the very same object, and the two taps made two separate objects that held the same data.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid fk-terms">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Composition</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Composition</strong><br>Composition is one object holding another object, or a list of objects, as an attribute. A <code>Restaurant</code> that stores a list of <code>Order</code> objects is composed of them, and <code>thai_basil.orders[0].customer.name</code> reaches through the restaurant, its list, and one order to that order's customer's name.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>__repr__</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>__repr__</strong><br><code>__repr__</code> is the method Python calls to turn an object into a string for a programmer to read. Without it, printing an object shows its class name and a memory address, which tells you nothing about which object you are holding.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Identity and equality</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Identity and equality</strong><br><strong>Identity</strong> is whether two names refer to the same object, which <code>is</code> checks. <strong>Equality</strong> is whether two objects hold equal data, which <code>==</code> checks.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>__eq__</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>__eq__</strong><br><code>__eq__</code> is the method Python calls for <code>==</code>. Without one, <code>==</code> checks identity, so two orders holding identical data are not equal.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Refusal</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Refusal</strong><br>A refusal is a method turning down an action that would break its object's data, saying why, and changing nothing.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@dataclass</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@dataclass</strong><br><code>@dataclass</code> is a decorator, a line starting with <code>@</code> placed directly above a class. It writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for you, from the attribute names you list. It suits a class that mostly carries data.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Value object</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Value object</strong><br>A value object is an object defined entirely by the data it holds, with little or no behavior of its own. Two value objects with equal data are interchangeable: two <code>MenuItem('Pad Thai', 14)</code> objects describe the same dish.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. Objects that hold other objects</h2>
+<p>Forkful has to keep track of who ordered which dish, and from which restaurant. Four small classes do it:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">forkful.py: the four classes</div><pre class="fk-wide">class Customer:
+    def __init__(self, name, email):
+        self.name = name
+        self.email = email
+
+class MenuItem:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+class Order:
+    def __init__(self, number, customer, item):
+        self.number = number
+        self.customer = customer
+        self.item = item
+        self.price = item.price
+
+class Restaurant:
+    def __init__(self, name):
+        self.name = name
+        self.orders = []
+
+    def add_order(self, order):
+        self.orders.append(order)</pre></div>
+<ul>
+<li><code>Order</code> stores a <code>Customer</code> object and a <code>MenuItem</code> object as its attributes. It also copies the item's price into its own <code>price</code> attribute, so the order records what the customer paid.</li>
+<li><code>Restaurant</code> stores a list of orders. <code>self.orders = []</code> runs once for every restaurant that is created, so every restaurant starts with its own empty list.</li>
+<li><code>add_order()</code> puts an order in that list. The rest of the program adds orders by asking the restaurant, so the restaurant is the one place that decides what goes into its list.</li>
+</ul>
+<p>One object holding another object as an attribute is called <strong>composition</strong>. An order is composed of a customer and a menu item, and a restaurant is composed of its orders. Here are three orders placed at Thai Basil:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Placing three orders</div><pre class="fk-wide">priya = Customer('Priya Shah', 'priya@example.com')
+sam = Customer('Sam Okafor', 'sam@example.com')
+pad_thai = MenuItem('Pad Thai', 14)
+green_curry = MenuItem('Green Curry', 16)
+
+thai_basil = Restaurant('Thai Basil')
+thai_basil.add_order(Order(1041, priya, pad_thai))
+thai_basil.add_order(Order(1042, sam, green_curry))
+thai_basil.add_order(Order(1043, priya, green_curry))
+
+print(thai_basil.orders[0].customer.name)
+print(thai_basil.orders[1].item.price)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Priya Shah
+16</pre></div>
+
+<h3>Reaching through one object to another</h3>
+<p>To read data inside an object that another object holds, write one step for each object you pass through. Read <code>thai_basil.orders[0].customer.name</code> from left to right:</p>
+<ol class="mlrk-steplist">
+<li><code>thai_basil.orders</code> is the list stored on the restaurant.</li>
+<li><code>[0]</code> is the first <code>Order</code> in that list.</li>
+<li><code>.customer</code> is the <code>Customer</code> object that order holds.</li>
+<li><code>.name</code> reads that customer's name.</li>
+</ol>
+
+<svg class="mlrk-illustration" viewBox="0 0 900 470" role="img" aria-labelledby="compTitle compDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="compTitle">A restaurant holds a list of orders, and each order holds a customer and a menu item</title>
+  <desc id="compDesc">Four boxes connected by arrows. On the left, the Restaurant object thai_basil has a name, 'Thai Basil', and an orders list with three slots numbered 0, 1 and 2. An arrow labelled orders[0] runs from the first slot to an Order object in the middle. The Order holds number 1041 and price 14, and the price row is shaded to show it is a number stored inside the order itself. The Order also has a customer attribute and an item attribute, each drawn as a dot with an arrow. The customer arrow, labelled .customer, points at a Customer object on the right with name 'Priya Shah' and email 'priya@example.com'. The item arrow, labelled .item, points at a MenuItem object on the right with name 'Pad Thai' and price 14. A legend explains that the shaded price was copied into the order when it was made, while each arrow is a reference to an object that lives in one place.</desc>
+  <defs>
+    <marker id="fkArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#261F1D"/>
+    </marker>
+  </defs>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#261F1D">
+    <!-- Restaurant -->
+    <rect x="10" y="40" width="240" height="190" rx="12" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="26" y="72" font-size="20" font-weight="700" font-family="Roboto Mono, Consolas, Monaco, monospace">thai_basil</text>
+    <text x="26" y="96" font-size="17" fill="#1E659D">a Restaurant</text>
+    <text x="26" y="134" font-size="18">name</text>
+    <text x="90" y="134" font-size="18" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">'Thai Basil'</text>
+    <text x="26" y="200" font-size="18">orders</text>
+    <text x="110" y="166" font-size="16" text-anchor="middle">[0]</text>
+    <text x="162" y="166" font-size="16" text-anchor="middle">[1]</text>
+    <text x="214" y="166" font-size="16" text-anchor="middle">[2]</text>
+    <rect x="86" y="174" width="48" height="40" rx="4" fill="#FFFFFF" stroke="#2274B5" stroke-width="2"/>
+    <rect x="138" y="174" width="48" height="40" rx="4" fill="#FFFFFF" stroke="#2274B5" stroke-width="2"/>
+    <rect x="190" y="174" width="48" height="40" rx="4" fill="#FFFFFF" stroke="#2274B5" stroke-width="2"/>
+    <circle cx="110" cy="194" r="7" fill="#261F1D"/>
+    <circle cx="162" cy="194" r="7" fill="#261F1D"/>
+    <circle cx="214" cy="194" r="7" fill="#261F1D"/>
+
+    <!-- arrow orders[0] to Order -->
+    <path d="M110,194 V262 Q110,276 124,276 H286" fill="none" stroke="#261F1D" stroke-width="2.5" marker-end="url(#fkArrow)"/>
+    <text x="190" y="304" font-size="17" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">orders[0]</text>
+
+    <!-- Order -->
+    <rect x="290" y="130" width="240" height="232" rx="12" fill="#FFF6E4" stroke="#83671C" stroke-width="2.5"/>
+    <text x="306" y="162" font-size="20" font-weight="700">an Order</text>
+    <text x="306" y="204" font-size="18">number</text>
+    <text x="410" y="204" font-size="18" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">1041</text>
+    <rect x="300" y="220" width="220" height="38" rx="6" fill="#FECC5B" stroke="#83671C" stroke-width="1.5"/>
+    <text x="306" y="245" font-size="18">price</text>
+    <text x="410" y="245" font-size="18" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">14</text>
+    <text x="306" y="294" font-size="18">customer</text>
+    <circle cx="450" cy="288" r="7" fill="#261F1D"/>
+    <text x="306" y="338" font-size="18">item</text>
+    <circle cx="450" cy="332" r="7" fill="#261F1D"/>
+
+    <!-- arrows to Customer and MenuItem -->
+    <path d="M450,288 C600,288 580,106 630,106" fill="none" stroke="#261F1D" stroke-width="2.5" marker-end="url(#fkArrow)"/>
+    <text x="598" y="216" font-size="17" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">.customer</text>
+    <path d="M450,332 C560,332 580,316 630,316" fill="none" stroke="#261F1D" stroke-width="2.5" marker-end="url(#fkArrow)"/>
+    <text x="585" y="358" font-size="17" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">.item</text>
+
+    <!-- Customer -->
+    <rect x="634" y="40" width="262" height="130" rx="12" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="648" y="72" font-size="20" font-weight="700">a Customer</text>
+    <text x="648" y="110" font-size="17">name</text>
+    <text x="696" y="110" font-size="17" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">'Priya Shah'</text>
+    <text x="648" y="146" font-size="17">email</text>
+    <text x="696" y="146" font-size="16" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">'priya@example.com'</text>
+
+    <!-- MenuItem -->
+    <rect x="634" y="250" width="262" height="130" rx="12" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="648" y="282" font-size="20" font-weight="700">a MenuItem</text>
+    <text x="648" y="320" font-size="17">name</text>
+    <text x="696" y="320" font-size="17" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">'Pad Thai'</text>
+    <text x="648" y="356" font-size="17">price</text>
+    <text x="696" y="356" font-size="17" font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">14</text>
+
+    <!-- legend -->
+    <rect x="12" y="402" width="34" height="22" rx="4" fill="#FECC5B" stroke="#83671C" stroke-width="1.5"/>
+    <text x="58" y="420" font-size="18">A value stored in the order itself, copied from the menu item when the order was made</text>
+    <line x1="12" y1="452" x2="44" y2="452" stroke="#261F1D" stroke-width="2.5" marker-end="url(#fkArrow)"/>
+    <text x="58" y="458" font-size="18">A reference: the order holds the object itself, which lives in one place</text>
+  </g>
+</svg>
+
+<p><code>Order(1041, priya, pad_thai)</code> stores a reference to the <code>priya</code> object and a reference to the <code>pad_thai</code> object, not copies of them. A variable holding a list works the same way: it refers to the list rather than holding a separate copy. The price works differently. <code>self.price = item.price</code> reads the number <code>14</code> at the moment the order is made and stores that number in the order.</p>
+
+<div class="mlrk-card">
+<p><strong>Thai Basil raises the price of Pad Thai to $15.</strong> Order 1041 was placed before the change.</p>
+<div class="mlrk-code"><pre>first = thai_basil.orders[0]
+pad_thai.price = 15
+
+print(first.price)
+print(first.item.price)</pre></div>
+<p><strong>What do the two <code>print()</code> calls show?</strong></p>
+<div id="q-copy">
+  <button type="button" class="mlrk-choice" data-a="14-15"><code>14</code> and then <code>15</code></button>
+  <button type="button" class="mlrk-choice" data-a="15-15"><code>15</code> and then <code>15</code></button>
+  <button type="button" class="mlrk-choice" data-a="14-14"><code>14</code> and then <code>14</code></button>
+</div>
+<div id="q-copyfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<h3>A method that searches the list</h3>
+<p>The kitchen tablet has a search box: type a customer's email address and see that customer's orders. The restaurant holds the list of orders, so <code>Restaurant</code> is the natural place for the code that searches it. Add <code>orders_for()</code> to the class:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Restaurant.orders_for</div><pre class="fk-wide">    def orders_for(self, email):
+        return [order for order in self.orders if order.customer.email == email]</pre></div>
+<div class="mlrk-code"><pre>for order in thai_basil.orders_for('priya@example.com'):
+    print(order.number, order.item.name)
+
+print(len(thai_basil.orders_for('nobody@example.com')))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>1041 Pad Thai
+1043 Green Curry
+0</pre></div>
+<ul>
+<li><code>orders_for()</code> reaches through each order to its customer's email, and returns a <strong>new</strong> list of the orders whose email matches. Code that changes the returned list cannot change the restaurant's own list.</li>
+<li>A list comprehension is allowed to find no matches, so an email with no orders returns <code>[]</code> with no special case.</li>
+</ul>
+
+<div class="mlrk-card">
+<p><strong>The kitchen also wants every order for one dish.</strong> Fill in both blanks, using the same three orders placed at Thai Basil.</p>
+<div class="mlrk-code"><pre class="fk-wide">    def orders_of(self, dish_name):
+        return [order for order in self.orders if ___________ == dish_name]
+
+for order in thai_basil.orders_of('Green Curry'):
+    print(order.number, ____________)
+
+# 1042 Sam Okafor
+# 1043 Priya Shah</pre></div>
+<ol class="mlrk-steplist">
+<li><p><strong>Type the expression that gives an order's dish name.</strong></p>
+<div class="mlrk-fillblank"><input type="text" id="dish-input" autocomplete="off" spellcheck="false" aria-label="Expression that gives an order's dish name" placeholder="Click here to type the expression"></div></li>
+<li><p><strong>Type the expression that gives the name of the customer who placed the order.</strong></p>
+<div class="mlrk-fillblank"><input type="text" id="cust-input" autocomplete="off" spellcheck="false" aria-label="Expression that gives the customer's name" placeholder="Click here to type the expression"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="reach-check">Check both</button></div>
+<div id="reach-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Both blanks start from <code>order</code>. An order holds its dish in <code>item</code> and its customer in <code>customer</code>, and each of those objects has a <code>name</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>4. Printing an order with __repr__</h2>
+<p>The search printed each order's number and dish with a <code>for</code> loop, because printing the list <code>orders_for()</code> returns gives this:</p>
+<div class="mlrk-code"><pre>print(thai_basil.orders_for('priya@example.com'))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre class="fk-wide">[&lt;__main__.Order object at 0x102f26e40&gt;, &lt;__main__.Order object at 0x103068e10&gt;]</pre></div>
+<p><code>__main__.Order</code> is the class, and <code>0x102f26e40</code> is the memory address where that object lives, written in hexadecimal. That output says what <em>kind</em> of object each one is, but not <em>which</em> order. If a bug put the same order on the kitchen tablet twice, you could not tell by reading this.</p>
+<p>Python's built-in operations work on your objects through dunder methods, named for the double underscores around them. <code>print()</code> calls <code>__repr__</code>, and <code>==</code> calls <code>__eq__</code>. You never call <code>__repr__</code> yourself. Python calls it whenever it needs to show an object to a programmer, and whatever string <code>__repr__</code> returns is what appears:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Order with __repr__</div><pre class="fk-wide">class Order:
+    def __init__(self, number, customer, item):
+        self.number = number
+        self.customer = customer
+        self.item = item
+        self.price = item.price
+
+    def __repr__(self):
+        return f'Order({self.number}, {self.customer.name!r}, {self.item.name!r})'</pre></div>
+<div class="mlrk-code"><pre>print(thai_basil.orders[0])
+print(thai_basil.orders_for('priya@example.com'))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, with the three orders placed again</div><pre class="fk-wide">Order(1041, 'Priya Shah', 'Pad Thai')
+[Order(1041, 'Priya Shah', 'Pad Thai'), Order(1043, 'Priya Shah', 'Green Curry')]</pre></div>
+<p>Now each order says which order it is. A list prints each of its elements with that element's <code>__repr__</code>, so the whole list becomes readable too.</p>
+<p>The <code>!r</code> inside <code>{self.customer.name!r}</code> tells the f-string to show the value the way it would be written in code. For a string, that means with quotes around it: <code>f'{pad_thai.name}'</code> gives <code>Pad Thai</code>, and <code>f'{pad_thai.name!r}'</code> gives <code>'Pad Thai'</code>. The convention is to make <code>__repr__</code> look like the code that would create the object: the class name, then the values in parentheses.</p>
+<p><code>__repr__</code> must <strong>return</strong> its string, because Python uses whatever comes back as the text to show. A <code>__repr__</code> that prints its string instead hands back <code>None</code>, the value every function returns when it ends without a <code>return</code> statement:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The printing __repr__</div><pre class="fk-wide">    def __repr__(self):
+        print(f'Order({self.number}, {self.customer.name!r}, {self.item.name!r})')
+
+print(thai_basil.orders)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, with the traceback's file line trimmed</div><pre class="fk-wide">Order(1041, 'Priya Shah', 'Pad Thai')
+Traceback (most recent call last):
+  ...
+    print(thai_basil.orders)
+    ~~~~~^^^^^^^^^^^^^^^^^^^
+TypeError: __repr__ returned non-string (type NoneType)</pre></div>
+<p>The order's text appears first, because the printing <code>__repr__</code> printed it. Then Python checks what <code>__repr__</code> handed back and stops. <code>__repr__ returned non-string</code> says which rule was broken, and <code>(type NoneType)</code> names what came back instead.</p>
+
+<div class="mlrk-card">
+<p><strong>Give <code>MenuItem</code> a <code>__repr__</code> so that <code>print(pad_thai)</code> shows <code>MenuItem('Pad Thai', 14)</code>.</strong></p>
+<div class="mlrk-code"><pre class="fk-wide">class MenuItem:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+    def __repr__(self):
+        _____________________________________
+
+pad_thai = MenuItem('Pad Thai', 14)
+print(pad_thai)
+# MenuItem('Pad Thai', 14)</pre></div>
+<p><strong>Type the one line that goes in the body of <code>__repr__</code>.</strong></p>
+<div class="mlrk-fillblank"><input type="text" id="repr-input" autocomplete="off" spellcheck="false" aria-label="The body of MenuItem's __repr__" placeholder="Click here to type the line"> <button type="button" class="mlrk-btn" id="repr-check">Check</button></div>
+<div id="repr-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Copy the shape of <code>Order</code>'s <code>__repr__</code>: the word <code>return</code>, then an f-string with the class name and the two values in parentheses. The name needs <code>!r</code> to get its quotes. The price is a number, so it needs none.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. Same object, or same data?</h2>
+<p>Here is the line that was meant to stop Priya's second charge. <code>add_order()</code> checks whether the order is already in the list before adding it:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Restaurant.add_order, with a duplicate check</div><pre class="fk-wide">    def add_order(self, order):
+        if order in self.orders:
+            print(f'{order.customer.name} already has {order.item.name} in the kitchen.')
+            return
+        self.orders.append(order)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">The double tap</div><pre class="fk-wide">priya = Customer('Priya Shah', 'priya@example.com')
+pad_thai = MenuItem('Pad Thai', 14)
+
+thai_basil = Restaurant('Thai Basil')
+thai_basil.add_order(Order(1041, priya, pad_thai))
+thai_basil.add_order(Order(1042, priya, pad_thai))
+
+print(thai_basil.orders)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre class="fk-wide">[Order(1041, 'Priya Shah', 'Pad Thai'), Order(1042, 'Priya Shah', 'Pad Thai')]</pre></div>
+<p>The <code>if</code> statement never printed its message, and Pad Thai is in the list twice. That is Friday night exactly: the kitchen tablet showed two orders, so the kitchen cooked two dinners.</p>
+<p>The rule behind this: <code>in</code> compares each element of the list with <code>==</code>, and without an <code>__eq__</code> method, <code>==</code> on your objects checks <strong>identity</strong>. It asks whether the two names refer to the same object, which is the same question <code>is</code> asks. Each call to <code>Order(...)</code> creates a new object, so the second tap's order is a different object from the first, even though it holds the same customer and the same dish:</p>
+<div class="mlrk-code"><pre>first_tap = Order(1041, priya, pad_thai)
+second_tap = Order(1042, priya, pad_thai)
+
+print(first_tap == second_tap)
+print(first_tap is second_tap)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, without __eq__</div><pre>False
+False</pre></div>
+<p>To make <code>==</code> compare the data instead, which is <strong>equality</strong>, write <code>__eq__</code>. When Python evaluates <code>first_tap == second_tap</code>, it calls <code>first_tap.__eq__(second_tap)</code>. The object on the left of <code>==</code> arrives as <code>self</code>, and the object on the right arrives as the parameter, named <code>other</code> by convention. Whatever <code>__eq__</code> returns is the result of the <code>==</code>. Forkful decides that two orders are equal when they have the same customer email and the same dish name:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Order.__eq__</div><pre class="fk-wide">    def __eq__(self, other):
+        return (self.customer.email == other.customer.email
+                and self.item.name == other.item.name)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output of the same two prints, with __eq__</div><pre>True
+False</pre></div>
+<p>Defining <code>__eq__</code> changes what <code>==</code> means for orders. It does not change what <code>is</code> means: <code>first_tap</code> and <code>second_tap</code> are still two objects, so <code>is</code> still says <code>False</code>. Identity and equality are two different questions, and now they can have two different answers.</p>
+<p><code>in</code> uses <code>==</code>, so the duplicate check now finds the first order. Run the double tap again with <code>__eq__</code> in place:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output of the double tap, with __eq__</div><pre class="fk-wide">Priya Shah already has Pad Thai in the kitchen.
+[Order(1041, 'Priya Shah', 'Pad Thai')]</pre></div>
+
+<h3>Designing refusals</h3>
+<p><code>add_order()</code> just made a <strong>refusal</strong>. It turned down an order that would have charged Priya twice, printed a message that says why, and left the list as it was. Refusing is how a class keeps its data correct when other code asks it to do something that would break it.</p>
+<p>Choosing which attributes go into <code>__eq__</code> is a design decision. <code>Order</code>'s <code>__eq__</code> leaves out <code>number</code> on purpose. Every tap gets a new order number, so an <code>__eq__</code> that compared numbers would never match a double tap, and the refusal would never run.</p>
+
+<div class="mlrk-card">
+<p><strong>Two taps and one extra name:</strong></p>
+<div class="mlrk-code"><pre>a = Order(1041, priya, pad_thai)
+b = Order(1042, priya, pad_thai)
+c = a</pre></div>
+<p><strong>Select every statement that is true.</strong> "With <code>__eq__</code>" means <code>Order</code> has the <code>__eq__</code> method shown in this section.</p>
+<div id="id-opts">
+  <label class="mlrk-selectall-option"><input type="checkbox" class="id-box" value="noeq-ab"> <span>Without <code>__eq__</code>, <code>a == b</code> is <code>True</code>.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="id-box" value="eq-ab"> <span>With <code>__eq__</code>, <code>a == b</code> is <code>True</code>.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="id-box" value="eq-is-ab"> <span>With <code>__eq__</code>, <code>a is b</code> is <code>True</code>.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="id-box" value="noeq-ca"> <span>Without <code>__eq__</code>, <code>c == a</code> is <code>True</code>.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="id-box" value="is-ca"> <span>With or without <code>__eq__</code>, <code>c is a</code> is <code>True</code>.</span></label>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="id-submit">Check my answers</button></div>
+<div id="id-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Writing less with @dataclass</h2>
+<p>A <code>MenuItem</code> with a hand-written <code>__repr__</code> and <code>__eq__</code> names every attribute three times: once in <code>__init__</code>, once in <code>__repr__</code>, and once in <code>__eq__</code>.</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The hand-written MenuItem</div><pre class="fk-wide">class MenuItem:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+    def __repr__(self):
+        return f'MenuItem({self.name!r}, {self.price})'
+
+    def __eq__(self, other):
+        return self.name == other.name and self.price == other.price
+
+
+pad_thai = MenuItem('Pad Thai', 14)
+
+print(pad_thai)
+print(pad_thai == MenuItem('Pad Thai', 14))
+print(pad_thai == MenuItem('Pad Thai', 15))
+print(pad_thai is MenuItem('Pad Thai', 14))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, hand-written</div><pre>MenuItem('Pad Thai', 14)
+True
+False
+False</pre></div>
+<p>That is ten lines to say "a menu item has a name and a price." Adding a third attribute, such as <code>spice_level</code>, means editing all three methods. Forget the edit to <code>__eq__</code>, and a mild Pad Thai and a very spicy one compare as equal, with no error to point at the mistake.</p>
+<p>A class like <code>MenuItem</code> mostly carries data, and for that kind of class Python can write the three methods for you. The <code>@dataclass</code> line placed above the class does it:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The dataclass MenuItem</div><pre class="fk-wide">from dataclasses import dataclass
+
+
+@dataclass
+class MenuItem:
+    name: str
+    price: int
+
+
+pad_thai = MenuItem('Pad Thai', 14)
+
+print(pad_thai)
+print(pad_thai == MenuItem('Pad Thai', 14))
+print(pad_thai == MenuItem('Pad Thai', 15))
+print(pad_thai is MenuItem('Pad Thai', 14))</pre></div>
+
+<div class="mlrk-card">
+<p><strong>A refactor should keep the behavior the same.</strong> The dataclass <code>MenuItem</code> runs the same four <code>print()</code> calls as the hand-written one.</p>
+<p><strong>Which line of output changes after the refactor?</strong></p>
+<div id="q-dc">
+  <button type="button" class="mlrk-choice" data-a="first">Only the first line: it still names the dish, written in a slightly different form</button>
+  <button type="button" class="mlrk-choice" data-a="identity">The second line becomes <code>False</code>, because the class no longer defines an <code>__eq__</code> of its own</button>
+  <button type="button" class="mlrk-choice" data-a="address">The first line becomes <code>&lt;__main__.MenuItem object at 0x...&gt;</code>, because the class no longer defines a <code>__repr__</code> of its own</button>
+  <button type="button" class="mlrk-choice" data-a="none">No line changes at all</button>
+</div>
+<div id="q-dcfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, dataclass</div><pre>MenuItem(name='Pad Thai', price=14)
+True
+False
+False</pre></div>
+<p>The three comparisons give the same results as before, so the refactor kept the behavior that matters. The printed form labels each value, and it still identifies the dish. Here is how <code>@dataclass</code> works:</p>
+<ul>
+<li><code>from dataclasses import dataclass</code> imports it from Python's standard library.</li>
+<li>A line that starts with <code>@</code> and sits directly above a class changes that class. <code>@dataclass</code> reads the class body and writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for it.</li>
+<li>Each attribute is listed once, in the order <code>__init__</code> will take its arguments. <code>MenuItem('Pad Thai', 14)</code> stores <code>'Pad Thai'</code> as <code>name</code> and <code>14</code> as <code>price</code>.</li>
+<li><code>: str</code> and <code>: int</code> are <strong>type annotations</strong>: notes saying what type of value each attribute is meant to hold. <code>@dataclass</code> requires one for every attribute, because the annotation is how it finds the attribute names. Python does not check them, so <code>MenuItem('Pad Thai', '14')</code> is created without complaint, with the string <code>'14'</code> as its price.</li>
+<li>The generated <code>__eq__</code> compares every listed attribute. Add an attribute to the list, and <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> all include it.</li>
+</ul>
+<p>A menu item is a <strong>value object</strong>: it is defined entirely by its data. Two <code>MenuItem('Pad Thai', 14)</code> objects describe the same dish, and it does not matter which one your program holds. Value objects are what <code>@dataclass</code> suits best. A <code>Customer</code> is a value object too.</p>
+<p><code>Order</code> stays a plain class, for two reasons. Its <code>__init__</code> does more than store its arguments: it copies the price out of the menu item, and the <code>__init__</code> that <code>@dataclass</code> writes only stores the arguments it is given. And <code>Order</code>'s <code>__eq__</code> leaves out the order number on purpose, while the <code>__eq__</code> that <code>@dataclass</code> writes compares every attribute. A dataclass <code>Order</code> would see two taps with different numbers as different orders, and charge Priya twice again.</p>
+
+<div class="mlrk-card">
+<p><strong>Rebuild <code>Customer</code> as a dataclass.</strong> <code>Customer('Priya Shah', 'priya@example.com')</code> must store <code>'Priya Shah'</code> as <code>name</code> and <code>'priya@example.com'</code> as <code>email</code>. Click the lines in the order they appear in the file, and click a line again to take it back out.</p>
+<ul class="mlrk-orderlist" id="dc-order">
+  <li class="mlrk-orderitem" data-step="email"><span class="mlrk-order-num"></span> <span><code>    email: str</code></span></li>
+  <li class="mlrk-orderitem" data-step="class"><span class="mlrk-order-num"></span> <span><code>class Customer:</code></span></li>
+  <li class="mlrk-orderitem" data-step="import"><span class="mlrk-order-num"></span> <span><code>from dataclasses import dataclass</code></span></li>
+  <li class="mlrk-orderitem" data-step="name"><span class="mlrk-order-num"></span> <span><code>    name: str</code></span></li>
+  <li class="mlrk-orderitem" data-step="deco"><span class="mlrk-order-num"></span> <span><code>@dataclass</code></span></li>
+</ul>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="dc-check">Check my order</button></div>
+<div id="dc-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>A name has to be imported before it can be used, and <code>@dataclass</code> sits directly above the class it changes. The generated <code>__init__</code> takes its arguments in the order the attributes are listed, and the name comes first in <code>Customer('Priya Shah', 'priya@example.com')</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>7. A test that taps twice</h2>
+<p>A refusal that stops working does not crash anything. Thai Basil just cooks two dinners, and a customer who was charged twice is the first to notice. A test catches that the moment it happens, by adding an equal order a second time and checking that the restaurant still holds one.</p>
+<p>The practice project keeps the code in <code>src/</code> and the tests in <code>tests/</code>, with <code>pytest</code> installed in a virtual environment:</p>
+<div class="mlrk-code"><pre class="fk-wide">forkful-practice/
+├── .venv/
+├── pytest.ini
+├── src/
+│   └── forkful.py
+└── tests/
+    └── test_forkful.py</pre></div>
+<p>The test file lives in <code>tests/</code>, but the classes it imports live in <code>src/</code>, so <code>pytest</code> has to be told where to look. <code>pytest.ini</code> holds two settings. <code>pythonpath = src</code> lets the test file write <code>from forkful import ...</code>, and <code>testpaths = tests</code> tells <code>pytest</code> where the tests are:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">pytest.ini</div><pre>[pytest]
+pythonpath = src
+testpaths = tests</pre></div>
+<p><code>src/forkful.py</code> holds the four classes from this reading, with <code>Customer</code> and <code>MenuItem</code> now written as dataclasses.</p>
+<details class="fk-src"><summary>Show src/forkful.py</summary>
+<div class="mlrk-code"><pre class="fk-wide"># src/forkful.py
+from dataclasses import dataclass
+
+
+@dataclass
+class Customer:
+    name: str
+    email: str
+
+
+@dataclass
+class MenuItem:
+    name: str
+    price: int
+
+
+class Order:
+    def __init__(self, number, customer, item):
+        self.number = number
+        self.customer = customer
+        self.item = item
+        self.price = item.price
+
+    def __repr__(self):
+        return f'Order({self.number}, {self.customer.name!r}, {self.item.name!r})'
+
+    def __eq__(self, other):
+        return (self.customer.email == other.customer.email
+                and self.item.name == other.item.name)
+
+
+class Restaurant:
+    def __init__(self, name):
+        self.name = name
+        self.orders = []
+
+    def add_order(self, order):
+        if order in self.orders:
+            print(f'{order.customer.name} already has {order.item.name} in the kitchen.')
+            return
+        self.orders.append(order)</pre></div>
+</details>
+
+<div class="mlrk-card">
+<p><strong>Finish the test.</strong> It sets up one order, then needs two more lines: one that taps <strong>Place order</strong> again, and one that checks the result.</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">tests/test_forkful.py</div><pre class="fk-wide"># tests/test_forkful.py
+from forkful import Customer, MenuItem, Order, Restaurant
+
+
+def test_placing_an_equal_order_again_is_refused():
+    priya = Customer('Priya Shah', 'priya@example.com')
+    pad_thai = MenuItem('Pad Thai', 14)
+    thai_basil = Restaurant('Thai Basil')
+    thai_basil.add_order(Order(1041, priya, pad_thai))
+
+    ________________________________________________
+
+    ________________________________________________</pre></div>
+<ol class="mlrk-steplist">
+<li><p><strong>Add Priya's Pad Thai to <code>thai_basil</code> a second time, as order 1042.</strong></p>
+<div class="mlrk-fillblank"><input type="text" id="tap-input" autocomplete="off" spellcheck="false" aria-label="The line that adds the order a second time" placeholder="Click here to type the line"></div></li>
+<li><p><strong>Assert that the restaurant still holds exactly one order.</strong></p>
+<div class="mlrk-fillblank"><input type="text" id="assert-input" autocomplete="off" spellcheck="false" aria-label="The assert line" placeholder="Click here to type the line"></div></li>
+</ol>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="test-check">Check both</button></div>
+<div id="test-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>The first line is the same call as the setup's last line, with a new order number. The second line starts with <code>assert</code>, and <code>len()</code> counts the orders in <code>thai_basil.orders</code>.</p>
+</details>
+
+<p>The finished file has a second test too. It adds a different dish and asserts that the restaurant holds two orders, so it fails if <code>add_order()</code> refuses too much, for example if <code>__eq__</code> compared only the email addresses:</p>
+<div class="mlrk-code"><pre class="fk-wide">def test_a_different_dish_is_added():
+    priya = Customer('Priya Shah', 'priya@example.com')
+    thai_basil = Restaurant('Thai Basil')
+    thai_basil.add_order(Order(1041, priya, MenuItem('Pad Thai', 14)))
+
+    thai_basil.add_order(Order(1042, priya, MenuItem('Green Curry', 16)))
+
+    assert len(thai_basil.orders) == 2</pre></div>
+<p>Run them from inside <code>forkful-practice</code> with <code>pytest</code>. Both pass, and each test builds its own restaurant, so nothing one test adds can reach the other:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, from the collected line down</div><pre class="fk-wide">collected 2 items
+
+tests/test_forkful.py ..                             [100%]
+
+==================== 2 passed in 0.02s =====================</pre></div>
+<p>Now delete the <code>__eq__</code> method from <code>Order</code> and run <code>pytest</code> again. Only the first test fails:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output, from the collected line down</div><pre class="fk-wide">collected 2 items
+
+tests/test_forkful.py F.                             [100%]
+
+========================= FAILURES =========================
+_______ test_placing_an_equal_order_again_is_refused _______
+
+    def test_placing_an_equal_order_again_is_refused():
+        priya = Customer('Priya Shah', 'priya@example.com')
+        pad_thai = MenuItem('Pad Thai', 14)
+        thai_basil = Restaurant('Thai Basil')
+        thai_basil.add_order(Order(1041, priya, pad_thai))
+    
+        thai_basil.add_order(Order(1042, priya, pad_thai))
+    
+&gt;       assert len(thai_basil.orders) == 1
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([Order(1041, 'Priya Shah', 'Pad Thai'), Order(1042, 'Priya Shah', 'Pad Thai')])
+E        +    where [Order(1041, 'Priya Shah', 'Pad Thai'), Order(1042, 'Priya Shah', 'Pad Thai')] = &lt;forkful.Restaurant object at 0x10478fa10&gt;.orders
+
+tests/test_forkful.py:13: AssertionError
+================= short test summary info ==================
+FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
+=============== 1 failed, 1 passed in 0.03s ================</pre></div>
+<ul>
+<li>Without <code>__eq__</code>, <code>in</code> checks identity. The second Pad Thai is a different object, so <code>add_order()</code> adds it and the restaurant holds two orders.</li>
+<li>The second test still passes, because a different dish was never meant to match.</li>
+<li>The lines that start with <code>+ where</code> are <code>pytest</code> working out where each value came from. It prints each order with <code>Order</code>'s <code>__repr__</code>, so you can read that the same Pad Thai is in the list twice. <code>Restaurant</code> has no <code>__repr__</code>, so the restaurant itself appears as <code>&lt;forkful.Restaurant object at 0x10478fa10&gt;</code>.</li>
+</ul>
+<p>A readable <code>__repr__</code> pays off in a failing test as much as in a <code>print()</code> call.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Summary &amp; reflection</h2>
+<p>An object can hold other objects as attributes, and <code>order.customer.name</code> reaches through one to the other. An attribute set to an object stores a reference to it, while <code>self.price = item.price</code> stores a copy of the number. <code>print()</code> calls <code>__repr__</code>, and <code>==</code> calls <code>__eq__</code>. Without an <code>__eq__</code>, <code>==</code> checks identity, which is why Forkful's duplicate check let Priya's second tap through. <code>@dataclass</code> writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for a class that mostly carries data, and a test that taps twice keeps the refusal working.</p>
+<label for="reflect"><strong>In 2-3 sentences:</strong> <code>Order</code>'s <code>__eq__</code> calls two orders equal when they have the same customer email and the same dish name. An hour after dinner arrives, Priya orders a second Pad Thai on purpose, for a roommate. What does <code>add_order()</code> do with that order, who is affected, and what would you change so a real second order gets through while a double tap still does not?</label>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>9. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/python-compiler.html" target="_blank" rel="noopener">Python Tutor</a> — paste in <code>Customer</code>, <code>MenuItem</code>, and <code>Order</code>, create one order, and step through it. Python Tutor draws each reference as an arrow, so you can see <code>order.customer</code> and <code>priya</code> pointing at the same object.</li>
+  <li><a href="https://www.youtube.com/watch?v=3ohzBxoFHAY" target="_blank" rel="noopener">Corey Schafer: Special (Magic/Dunder) Methods</a> — a 14-minute video that writes <code>__repr__</code> for a class step by step, then covers a few more dunder methods, including <code>__str__</code>, the user-facing partner of <code>__repr__</code>.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "oop-instances-repr-eq-dataclass";
+  const TITLE = "The Order Placed Twice — Composition, __repr__, __eq__, and @dataclass";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  /* Strip all whitespace and unify curly quotes, keep case (class names). */
+  function squash(s){ return s.trim().replace(/\s+/g,"").replace(/[‘’]/g,"'").replace(/[“”]/g,'"'); }
+  function revealNote(n){ return n >= 2 ? "" : '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>'; }
+
+  /* ---- section 3: copied value vs. held object ---- */
+  K.quiz({
+    id: "act-copy-predict",
+    buttonSelector: "#q-copy .mlrk-choice",
+    feedbackSelector: "#q-copyfb",
+    correct: "14-15",
+    answerLabel: "14 and then 15",
+    feedback: {
+      "14-15": "When order 1041 was made, Order's __init__ ran self.price = item.price, which stored the number 14 in the order's own price attribute. That number belongs to the order, so raising the menu price later does not touch it. self.item stores the pad_thai object itself, so first.item.price reaches through the order to the same MenuItem that was just changed, and shows 15. Priya keeps the price Priya paid, and the order still knows the dish's current details.",
+      "15-15": "The second line is right: self.item holds the pad_thai object itself, so first.item.price reads the new price, 15. The first line is not. self.price = item.price ran once, when the order was made, and stored the number 14 in the order. Setting pad_thai.price later changes the MenuItem object, not the number already sitting in the order, so first.price is still 14.",
+      "14-14": "The first line is right: the order stored the number 14 when it was made, and that copy does not change. The second line is not. first.item is not a copy of the menu item, it is a reference to the pad_thai object, so first.item.price reads that object's price as it is now, which is 15."
+    }
+  });
+
+  /* ---- section 3: reach through the order (two blanks) ---- */
+  (function(){
+    const btn = document.getElementById("reach-check");
+    const dishIn = document.getElementById("dish-input");
+    const custIn = document.getElementById("cust-input");
+    const fb = document.getElementById("reach-fb");
+    K.Scoring.register("act-reach-fill", 1, "quiz");
+    let attempts = 0, done = false;
+    btn.addEventListener("click", function(){
+      if(done) return;
+      attempts++;
+      const d = squash(dishIn.value), c = squash(custIn.value);
+      const dishOk = d === "order.item.name";
+      const custOk = c === "order.customer.name";
+      if(dishOk && custOk){
+        K.Scoring.award("act-reach-fill", attempts===1?1:0.5);
+        fb.className = "mlrk-feedback mlrk-show mlrk-good";
+        fb.innerHTML = "<strong>Both correct.</strong> <code>order.item.name</code> goes from the order to the <code>MenuItem</code> it holds, then reads that item's name, so the comprehension keeps only the orders whose dish matches. <code>order.customer.name</code> goes from the order to its <code>Customer</code>, then reads the customer's name. One step per object you pass through.";
+        done = true;
+      } else if(attempts >= 2){
+        K.Scoring.award("act-reach-fill", 0);
+        fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        fb.innerHTML = "<strong>Here are the answers:</strong> <code>order.item.name</code> for the first blank and <code>order.customer.name</code> for the second. An order holds its dish in <code>item</code> and its customer in <code>customer</code>, and each of those objects keeps its own <code>name</code>.";
+        done = true;
+      } else {
+        let msg;
+        if(/^order\.name$/.test(d) || /^order\.name$/.test(c)){
+          msg = "<strong>An <code>Order</code> has no <code>name</code> attribute.</strong> The names belong to the objects the order holds, so the expression has to step into <code>order.item</code> or <code>order.customer</code> first, then read <code>.name</code>. Written as <code>order.name</code>, Python raises an <code>AttributeError</code>.";
+        } else if(/^(item|customer)\.name$/.test(d) || /^(item|customer)\.name$/.test(c)){
+          msg = "<strong>Start from <code>order</code>.</strong> Inside the comprehension and the <code>for</code> loop, the only name available is <code>order</code>. <code>item</code> and <code>customer</code> are attributes of an order, so they are written <code>order.item</code> and <code>order.customer</code>.";
+        } else if(dishOk){
+          msg = "<strong>The first blank is right, the second is not yet.</strong> The second blank wants a person's name, and an order holds its person in the <code>customer</code> attribute.";
+        } else if(custOk){
+          msg = "<strong>The second blank is right, the first is not yet.</strong> The first blank is compared with a dish name, and an order holds its dish in the <code>item</code> attribute.";
+        } else {
+          msg = "<strong>Neither blank is right yet.</strong> Each blank is three steps: <code>order</code>, then the attribute holding the object you want, then that object's <code>name</code>.";
+        }
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = msg + revealNote(attempts);
+      }
+      fb.setAttribute("tabindex","-1"); fb.focus();
+    });
+  })();
+
+  /* ---- section 4: write MenuItem's __repr__ ---- */
+  (function(){
+    const btn = document.getElementById("repr-check");
+    const input = document.getElementById("repr-input");
+    const fb = document.getElementById("repr-fb");
+    K.Scoring.register("act-repr-fill", 1, "quiz");
+    let attempts = 0, done = false;
+    const good = /^returnf(['"])MenuItem\(\{self\.name!r\},\{self\.price(!r)?\}\)\1$/;
+    btn.addEventListener("click", function(){
+      if(done) return;
+      attempts++;
+      const v = squash(input.value);
+      if(good.test(v)){
+        K.Scoring.award("act-repr-fill", attempts===1?1:0.5);
+        fb.className = "mlrk-feedback mlrk-show mlrk-good";
+        fb.innerHTML = "<strong>Correct.</strong> <code>return f'MenuItem({self.name!r}, {self.price})'</code> hands Python a string that looks like the code that creates the item. <code>!r</code> puts quotes around the name, and the price is a number, so it prints as <code>14</code> either way.";
+        done = true;
+        fb.setAttribute("tabindex","-1"); fb.focus();
+        return;
+      }
+      let msg;
+      if(/^print\(/.test(v)){
+        msg = "<strong>Return the string instead of printing it.</strong> A <code>__repr__</code> that prints hands back <code>None</code>, and Python needs a string back to show. <code>print(pad_thai)</code> stops with a <code>TypeError</code> ending in <code>returned non-string (type NoneType)</code>.";
+      } else if(/^f?['"]MenuItem/.test(v)){
+        msg = "<strong>The line needs the word <code>return</code> in front.</strong> On its own, the string is built and thrown away, and the method still ends by handing back <code>None</code>. <code>print(pad_thai)</code> then stops with a <code>TypeError</code> ending in <code>returned non-string (type NoneType)</code>.";
+      } else if(/^return(['"])MenuItem/.test(v)){
+        msg = "<strong>Add the <code>f</code> in front of the opening quote.</strong> Without it, Python does not fill in the braces, so <code>print(pad_thai)</code> shows the braces themselves: <code>MenuItem({self.name!r}, {self.price})</code>.";
+      } else if(/^returnf(['"])MenuItem\(\{self\.name\},/.test(v)){
+        msg = "<strong>Add <code>!r</code> after <code>self.name</code>.</strong> Without it, the name appears with no quotes, as <code>MenuItem(Pad Thai, 14)</code>, and a programmer reading it cannot tell the name is a string.";
+      } else {
+        msg = "<strong>Not yet.</strong> The line has three parts: the word <code>return</code>, an f-string starting with the class name <code>MenuItem</code>, and the two values in braces inside parentheses, with <code>!r</code> on the name.";
+      }
+      if(attempts >= 2){
+        K.Scoring.award("act-repr-fill", 0);
+        fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        fb.innerHTML = msg + " <strong>The answer is <code>return f'MenuItem({self.name!r}, {self.price})'</code>.</strong>";
+        done = true;
+      } else {
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = msg + revealNote(attempts);
+      }
+      fb.setAttribute("tabindex","-1"); fb.focus();
+    });
+  })();
+
+  /* ---- section 5: identity vs. equality ---- */
+  K.selectAll({
+    id: "act-identity",
+    boxSelector: ".id-box",
+    submitSelector: "#id-submit",
+    feedbackSelector: "#id-fb",
+    options: [
+      {value:"noeq-ab", label:"Without __eq__, a == b is True.", correct:false,
+        hint:"Without __eq__, == asks the same question is asks. Are a and b one object, or two?",
+        explain:"Without __eq__, == checks identity. a and b came from two separate calls to Order(...), so they are two objects and a == b is False, even though they hold the same data."},
+      {value:"eq-ab", label:"With __eq__, a == b is True.", correct:true,
+        hint:"Look at what Order's __eq__ compares. Do a and b match on those attributes?",
+        explain:"Order's __eq__ compares the customer email and the dish name. a and b match on both, and the order number is left out, so a == b is True."},
+      {value:"eq-is-ab", label:"With __eq__, a is b is True.", correct:false,
+        hint:"Does writing __eq__ change what is checks?",
+        explain:"__eq__ changes == only. is still asks whether two names refer to one object, and a and b are two objects, so a is b is False."},
+      {value:"noeq-ca", label:"Without __eq__, c == a is True.", correct:true,
+        hint:"c = a does not create a new order. What does c refer to?",
+        explain:"c = a makes c a second name for the same object. Without __eq__, == checks identity, and c and a are one object, so c == a is True."},
+      {value:"is-ca", label:"With or without __eq__, c is a is True.", correct:true,
+        hint:"Does __eq__ have any effect on is?",
+        explain:"c and a refer to the same object, and is checks exactly that. __eq__ never changes what is means, so c is a is True either way."}
+    ]
+  });
+
+  /* ---- section 6: predict the dataclass output ---- */
+  K.quiz({
+    id: "act-dataclass-predict",
+    buttonSelector: "#q-dc .mlrk-choice",
+    feedbackSelector: "#q-dcfb",
+    correct: "first",
+    answerLabel: "only the first line",
+    feedback: {
+      first: "@dataclass wrote an __eq__ that compares every listed attribute, name and price, which is what the hand-written __eq__ compared, so all three comparisons come out the same. @dataclass also wrote a __repr__, and that one labels each value: MenuItem(name='Pad Thai', price=14). The text changed, and it still identifies the dish.",
+      identity: "The class body defines no __eq__ of its own, but @dataclass writes one for it, and that __eq__ compares name and price. Both items are named 'Pad Thai' and cost 14, so the second line is still True.",
+      address: "The class body defines no __repr__ of its own, but @dataclass writes one for it. That __repr__ shows the class name and each attribute, so the first line still names the dish. It does change form, though: the generated __repr__ labels each value.",
+      none: "The comparisons do stay the same, because the generated __eq__ compares the same two attributes the hand-written one did. The first line changes form: the __repr__ that @dataclass writes labels each value, so it shows MenuItem(name='Pad Thai', price=14)."
+    }
+  });
+
+  /* ---- section 6: build the Customer dataclass ---- */
+  K.orderSteps("#dc-order", {
+    id: "act-dataclass-order",
+    correctOrder: ["import","deco","class","name","email"],
+    feedbackSelector: "#dc-fb",
+    checkSelector: "#dc-check"
+  });
+
+  /* ---- section 7: finish the pytest test ---- */
+  (function(){
+    const btn = document.getElementById("test-check");
+    const tapIn = document.getElementById("tap-input");
+    const assertIn = document.getElementById("assert-input");
+    const fb = document.getElementById("test-fb");
+    K.Scoring.register("act-test-fill", 1, "quiz");
+    let attempts = 0, done = false;
+    /* squash() removes every space, so 'Priya Shah' arrives as 'PriyaShah'. */
+    const tapGood = /^thai_basil\.add_order\(Order\(\d+,(priya|Customer\(['"]PriyaShah['"],['"]priya@example\.com['"]\)),(pad_thai|MenuItem\(['"]PadThai['"],14\))\)\)$/;
+    const assertGood = /^assert(len\(thai_basil\.orders\)==1|1==len\(thai_basil\.orders\))$/;
+    btn.addEventListener("click", function(){
+      if(done) return;
+      attempts++;
+      const t = squash(tapIn.value);
+      const a = squash(assertIn.value);
+      const tapOk = tapGood.test(t);
+      const assertOk = assertGood.test(a);
+      if(tapOk && assertOk){
+        K.Scoring.award("act-test-fill", attempts===1?1:0.5);
+        fb.className = "mlrk-feedback mlrk-show mlrk-good";
+        fb.innerHTML = "<strong>Both correct.</strong> The second <code>add_order()</code> call is the double tap: a new <code>Order</code> object with the same customer and dish. <code>Order</code>'s <code>__eq__</code> makes it equal to order 1041, so <code>add_order()</code> refuses it, and <code>assert len(thai_basil.orders) == 1</code> passes. If the refusal ever breaks, the list holds two orders and the assert fails.";
+        done = true;
+        fb.setAttribute("tabindex","-1"); fb.focus();
+        return;
+      }
+      let msg;
+      if(tapOk){
+        msg = "<strong>The first line is right, the assert is not yet.</strong> ";
+      } else if(assertOk){
+        msg = "<strong>The assert is right, the first line is not yet.</strong> ";
+      } else {
+        msg = "<strong>Neither line is right yet.</strong> ";
+      }
+      if(!tapOk){
+        if(/^thai_basil\.orders\.append\(/.test(t)){
+          msg += "Calling <code>.append()</code> on the list skips <code>add_order()</code>, so the refusal never runs and the test proves nothing. Ask the restaurant: <code>thai_basil.add_order(...)</code>. ";
+        } else if(/^add_order\(/.test(t)){
+          msg += "<code>add_order</code> is a method, so it is called on a restaurant: <code>thai_basil.add_order(...)</code>. ";
+        } else {
+          msg += "The first line repeats the setup's last call with a new number: <code>thai_basil.add_order(Order(1042, priya, pad_thai))</code> has the shape you need. ";
+        }
+      }
+      if(!assertOk){
+        if(/^assertlen\(thai_basil\.orders\)==2$/.test(a)){
+          msg += "Two is what the restaurant holds when the refusal is broken. The test should assert the correct behavior, one order, so that it fails when the bug comes back.";
+        } else if(/^assertthai_basil\.orders==1$/.test(a) || /^assertlen\(thai_basil\)==1$/.test(a)){
+          msg += "Count the list, not the restaurant: <code>len(thai_basil.orders)</code> is the number of orders.";
+        } else if(/^len\(/.test(a)){
+          msg += "Start the line with <code>assert</code>. A bare comparison is worked out and thrown away, so the test passes no matter what.";
+        } else {
+          msg += "The assert line is <code>assert</code>, then a comparison that is <code>True</code> only when the restaurant's list holds exactly one order.";
+        }
+      }
+      if(attempts >= 2){
+        K.Scoring.award("act-test-fill", 0);
+        fb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        fb.innerHTML = msg + " <strong>The answers are <code>thai_basil.add_order(Order(1042, priya, pad_thai))</code> and <code>assert len(thai_basil.orders) == 1</code>.</strong>";
+        done = true;
+      } else {
+        fb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        fb.innerHTML = msg + revealNote(attempts);
+      }
+      fb.setAttribute("tabindex","-1"); fb.focus();
+    });
+  })();
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically. Select the page text and copy it by hand.";
+  }});
+})();
+</script>
+</body></html>

@@ -36,21 +36,20 @@ def _escape_md_cell(text):
 
 
 def load_gitbook_lessons():
-    """Lesson number -> the GitBook chapter it maps to, from curriculum/
-    mod1-lessons.json. That file is generated from the curriculum source repo,
-    so the README's GitBook column stays honest about which chapter a reading
-    actually covers. Readings with no chapter behind them (Mod 0's setup pair,
-    the Mod 2 OOP set, which the GitBook still lists as under construction)
-    get a dash.
+    """Lesson number -> the GitBook chapter it maps to, from every
+    curriculum/mod<N>-lessons.json. Those files are generated from the
+    curriculum source repo, so the README's GitBook column stays honest about
+    which chapter a reading actually covers. Readings with no chapter behind
+    them (Mod 0's setup pair, Mod 2's UML reading) get a dash.
     """
-    path = ROOT / "curriculum" / "mod1-lessons.json"
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {}
-    return {L["lesson"]: L for L in data.get("lessons", [])}
+    lessons = {}
+    for path in sorted((ROOT / "curriculum").glob("mod*-lessons.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        lessons.update({L["lesson"]: L for L in data.get("lessons", [])})
+    return lessons
 
 
 def build_readme_table(readings):

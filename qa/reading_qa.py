@@ -346,13 +346,15 @@ def check_mod1_key_terms(path, html, text):
     """
     lesson = _mod1_lesson_for(path)
     if lesson is None:
-        if Path(path).parent.parent.name == "Mod1":
-            manifest_path = Path(__file__).parent.parent / "curriculum" / "mod1-lessons.json"
-            if manifest_path.exists():
-                known = ", ".join(
-                    L["slug"] for L in json.loads(manifest_path.read_text(encoding="utf-8"))["lessons"])
-                return [("ERROR", f"Mod1 folder '{Path(path).parent.name}' matches no lesson in "
-                                  f"curriculum/mod1-lessons.json. Expected one of: {known}")]
+        manifest_path = _manifest_for(path)
+        if manifest_path is not None and manifest_path.exists():
+            mod = Path(path).parent.parent.name
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if Path(path).parent.name in manifest.get("_unmapped_readings", {}):
+                return []
+            known = ", ".join(L["slug"] for L in manifest["lessons"])
+            return [("ERROR", f"{mod} folder '{Path(path).parent.name}' matches no lesson in "
+                              f"curriculum/{manifest_path.name}. Expected one of: {known}")]
         return []
 
     cards = _vocab_card_terms(html)
@@ -366,7 +368,9 @@ def check_mod1_key_terms(path, html, text):
     missing_cards, missing_text = [], []
     for t in lesson["key_terms"]:
         want = _tokens(t["term"])
-        if not want:
+        if not want or t.get("advanced"):
+            # An Advanced Topics term (Mod 2's @classmethod) is optional: it
+            # may have a card, and it need not have one.
             continue
         # Some chapters bold a whole phrase or a multi-step method as one
         # "term" - lesson 1.10's key terms are prose bullets, and one bolds
@@ -415,10 +419,20 @@ def check_mod1_key_terms(path, html, text):
     return findings
 
 
+def _manifest_for(path):
+    """curriculum/mod<N>-lessons.json for a reading under Mod<N>/, or None.
+    Mod 1 and Mod 2 each mirror their GitBook one reading per lesson."""
+    m = re.fullmatch(r"Mod(\d+)", Path(path).parent.parent.name)
+    if not m:
+        return None
+    return Path(__file__).parent.parent / "curriculum" / f"mod{m.group(1)}-lessons.json"
+
+
 def _mod1_lesson_for(path):
-    """The manifest entry owning this reading's folder, or None."""
-    manifest_path = Path(__file__).parent.parent / "curriculum" / "mod1-lessons.json"
-    if not manifest_path.exists():
+    """The manifest entry owning this reading's folder, or None. Despite the
+    name, this serves every module that has a lesson manifest."""
+    manifest_path = _manifest_for(path)
+    if manifest_path is None or not manifest_path.exists():
         return None
     try:
         lessons = json.loads(manifest_path.read_text(encoding="utf-8"))["lessons"]

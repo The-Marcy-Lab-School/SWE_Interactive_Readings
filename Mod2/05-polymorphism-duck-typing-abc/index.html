@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Payment the Report Got Wrong — Polymorphism and Duck Typing</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:900px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code)}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+/* Six definitions of 30 to 50 words each. Two wide columns keep a flipped
+   card readable instead of two or three words per line. */
+.mlrk-grid.pm-vocab{grid-template-columns:repeat(auto-fit,minmax(400px,1fr))}
+.mlrk-term strong{overflow-wrap:break-word}
+/* Four class zones for the refactor drag-drop, two per row. */
+.pm-zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.8rem}
+.mlrk-draggable code{font-weight:700}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:28rem;font-family:var(--mlrk-font-code)}
+.mlrk-fillblank label{display:block;margin:.6rem 0 .3rem}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}.mlrk-fillblank input{width:100%}.mlrk-grid.pm-vocab{grid-template-columns:1fr}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The Payment the Report Got Wrong — Polymorphism and Duck Typing</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. A refund the report refused</h2>
+<p>Pocket Till is a simulated checkout app that small online shops use to take payments. Every night it prints a report: each payment, the processing fee the shop pays to accept it, and whether the customer can still get a refund. Shop owners use that report to balance their books and to answer refund requests.</p>
+<p>Pocket Till takes three kinds of payment: a card, a mobile wallet (a phone app such as Apple Pay), and a gift card. Each kind is a subclass of <code>Payment</code>. The rules for fees and refunds live in two functions that ask which kind of payment they were handed:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The isinstance version</div><pre>class Payment:
+    def __init__(self, name, amount, days_ago):
+        self.name = name
+        self.amount = amount
+        self.days_ago = days_ago
+
+
+class Card(Payment):
+    pass
+
+
+class MobileWallet(Payment):
+    pass
+
+
+class GiftCard(Payment):
+    pass
+
+
+# One branch for each kind of payment
+def processing_fee(payment):
+    if isinstance(payment, Card):
+        return 0.50
+    elif isinstance(payment, MobileWallet):
+        return 0.25
+    else:
+        return 0.00
+
+
+# One branch for each kind of payment
+def can_refund(payment):
+    if isinstance(payment, Card):
+        return payment.days_ago &lt;= 60
+    elif isinstance(payment, MobileWallet):
+        return payment.days_ago &lt;= 14
+    else:
+        return False
+
+
+payments = [
+    Card('Ana', 40, days_ago=45),
+    MobileWallet('Ben', 18, days_ago=20),
+    GiftCard('Kai', 25, days_ago=3),
+]
+
+for payment in payments:
+    fee = processing_fee(payment)
+    marker = ' (refundable)' if can_refund(payment) else ''
+    print(f'{payment.name} paid ${payment.amount}, fee ${fee:.2f}{marker}')</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the isinstance version</div><pre>Ana paid $40, fee $0.50 (refundable)
+Ben paid $18, fee $0.25
+Kai paid $25, fee $0.00</pre></div>
+<p>Then Pocket Till started taking bank transfers. A developer added a <code>BankTransfer</code> subclass. A transfer costs the shop a $1.00 fee, and the customer can get a refund for 30 days. Nobody edited the two functions, and nothing crashed. Five days later, Rio, the first customer who paid by transfer, asked for a refund, and the report said no.</p>
+<p>The fix is to move each rule into the class it belongs to. Then the report calls the same method on every payment and never asks which kind it holds.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid pm-vocab">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Polymorphism</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Polymorphism</strong><br>Different types of object responding to the same method call in their own way, so that the code making the call does not need to know which type it is holding. <code>len()</code> works on a string, a list, and a dictionary, and each type works out its own length.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Duck typing</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Duck typing</strong><br>Writing code that relies on the methods an object defines rather than on the class it came from. A loop that calls <code>processing_fee()</code> on every item works with any object that defines <code>processing_fee()</code>, whether or not its class inherits from <code>Payment</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Shared interface (contract)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Shared interface (contract)</strong><br>The set of method names every type in a group promises to define. For Pocket Till's payments, the contract is <code>processing_fee()</code> and <code>can_refund()</code>. It is what makes polymorphism safe.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Abstract base class (ABC)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Abstract base class (ABC)</strong><br>A class that cannot be instantiated and exists to declare the methods its subclasses must provide. It inherits from <code>ABC</code>, which comes from Python's built-in <code>abc</code> module.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@abstractmethod</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@abstractmethod</strong><br>Marks a method a subclass is required to define. A subclass that forgets one raises <code>TypeError</code> the moment anything tries to instantiate it, rather than failing later at the call site.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Concrete class</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Concrete class</strong><br>A class you can actually instantiate, because every abstract method has been defined.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. Asking which kind of payment</h2>
+<p>Here is everything the developer added for bank transfers. The <code>payments</code> list, the two functions, and the report loop are the ones in the isinstance version.</p>
+<div class="mlrk-code"><pre>class BankTransfer(Payment):
+    pass
+
+
+payments.append(BankTransfer('Rio', 120, days_ago=5))</pre></div>
+<div class="mlrk-card">
+<p><strong>The report loop runs over all four payments. What line does it print for Rio?</strong></p>
+<div id="q-rio">
+  <button type="button" class="mlrk-choice" data-a="zero"><code>Rio paid $120, fee $0.00</code></button>
+  <button type="button" class="mlrk-choice" data-a="right"><code>Rio paid $120, fee $1.00 (refundable)</code></button>
+  <button type="button" class="mlrk-choice" data-a="error">An error, because neither function has a branch for <code>BankTransfer</code></button>
+  <button type="button" class="mlrk-choice" data-a="skip">Nothing. The loop skips Rio's payment.</button>
+</div>
+<div id="q-riofb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>A <code>BankTransfer</code> is not a <code>Card</code> and not a <code>MobileWallet</code>. Follow each function's <code>if</code>/<code>elif</code> chain with that in mind and see which line returns.</p>
+</details>
+
+<p>Both functions still give the right answers for the original three kinds of payment, but asking which kind of payment you hold has three costs:</p>
+<ul>
+  <li>The rules for each kind of payment live outside the class they belong to.</li>
+  <li><code>processing_fee</code> and <code>can_refund</code> repeat the same <code>if</code>/<code>elif</code> chain, and every new function that treats payments differently would repeat it again.</li>
+  <li>Adding a kind of payment means finding every one of those functions and adding a branch to each. Nothing warns you when you miss one, because the <code>else</code> branch catches every kind of payment that no branch names.</li>
+</ul>
+
+<h3>Letting each kind of payment decide</h3>
+<p>Each kind of payment is already a class, so each class can hold its own version of each rule. The refactor follows one rule: <strong>each <code>isinstance</code> branch becomes a method on the class that branch names, and each <code>else</code> branch becomes the method on the parent class, <code>Payment</code>.</strong> Inside a method the payment is <code>self</code>, so <code>payment.days_ago</code> becomes <code>self.days_ago</code>.</p>
+
+<div class="mlrk-card" id="refactor-dd">
+<p><strong>Drag each line into the class whose method it becomes</strong>, then press "Check my answers". The first three lines come from <code>processing_fee</code>, and the last three come from <code>can_refund</code>. One class gets no lines at all.</p>
+<div class="mlrk-drag-source">
+  <span class="mlrk-draggable" id="chip-fee-card"><code>return 0.50</code></span>
+  <span class="mlrk-draggable" id="chip-fee-wallet"><code>return 0.25</code></span>
+  <span class="mlrk-draggable" id="chip-fee-else"><code>return 0.00</code></span>
+  <span class="mlrk-draggable" id="chip-ref-card"><code>return self.days_ago &lt;= 60</code></span>
+  <span class="mlrk-draggable" id="chip-ref-wallet"><code>return self.days_ago &lt;= 14</code></span>
+  <span class="mlrk-draggable" id="chip-ref-else"><code>return False</code></span>
+</div>
+<div class="pm-zones">
+  <div class="mlrk-dropzone" id="zone-payment"><strong>Payment</strong></div>
+  <div class="mlrk-dropzone" id="zone-card"><strong>Card</strong></div>
+  <div class="mlrk-dropzone" id="zone-wallet"><strong>MobileWallet</strong></div>
+  <div class="mlrk-dropzone" id="zone-gift"><strong>GiftCard</strong></div>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="refactor-check">Check my answers</button></div>
+<div id="refactor-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>No branch in either function names <code>GiftCard</code>. A gift card has always been handled by the <code>else</code> branches, and the <code>else</code> branches move to <code>Payment</code>. <code>GiftCard</code> inherits from <code>Payment</code>, so it gets those versions without writing any.</p>
+</details>
+
+<p>Here is the finished refactor. Both functions are gone, and the loop calls methods instead:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The methods version</div><pre>class Payment:
+    def __init__(self, name, amount, days_ago):
+        self.name = name
+        self.amount = amount
+        self.days_ago = days_ago
+
+    # Standard fee unless a subclass overrides it
+    def processing_fee(self):
+        return 0.00
+
+    # Standard refund rule unless a subclass overrides it
+    def can_refund(self):
+        return False
+
+
+class Card(Payment):
+    # overrides Payment's processing_fee()
+    def processing_fee(self):
+        return 0.50
+
+    # overrides Payment's can_refund()
+    def can_refund(self):
+        return self.days_ago &lt;= 60
+
+
+class MobileWallet(Payment):
+    def processing_fee(self):
+        return 0.25
+
+    def can_refund(self):
+        return self.days_ago &lt;= 14
+
+
+class GiftCard(Payment):
+    pass    # uses both of Payment's versions
+
+
+payments = [
+    Card('Ana', 40, days_ago=45),
+    MobileWallet('Ben', 18, days_ago=20),
+    GiftCard('Kai', 25, days_ago=3),
+]
+
+for payment in payments:
+    # never asks which kind: runs that payment's own version
+    fee = payment.processing_fee()
+    marker = ' (refundable)' if payment.can_refund() else ''
+    print(f'{payment.name} paid ${payment.amount}, fee ${fee:.2f}{marker}')</pre></div>
+<p>A refactor changes how code works without changing what it prints, so compare the two outputs line by line:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the isinstance version</div><pre>Ana paid $40, fee $0.50 (refundable)
+Ben paid $18, fee $0.25
+Kai paid $25, fee $0.00</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the methods version</div><pre>Ana paid $40, fee $0.50 (refundable)
+Ben paid $18, fee $0.25
+Kai paid $25, fee $0.00</pre></div>
+<p>They match. Now bank transfers take one new class, and the loop does not change:</p>
+<div class="mlrk-code"><pre>class BankTransfer(Payment):
+    def processing_fee(self):
+        return 1.00
+
+    def can_refund(self):
+        return self.days_ago &lt;= 30
+
+
+payments.append(BankTransfer('Rio', 120, days_ago=5))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the methods version, with Rio</div><pre>Ana paid $40, fee $0.50 (refundable)
+Ben paid $18, fee $0.25
+Kai paid $25, fee $0.00
+Rio paid $120, fee $1.00 (refundable)</pre></div>
+</section>
+
+<section class="mlrk-section">
+<h2>4. One loop, any kind of payment</h2>
+<p>The report loop calls <code>payment.processing_fee()</code> on every payment and never checks which kind it has. Python's attribute lookup finds the method on the payment's own class. When that class does not define one, as with <code>GiftCard</code>, lookup moves up to <code>Payment</code>.</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 900 410" role="img" aria-labelledby="dispTitle dispDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="dispTitle">One method call, answered by three different classes</title>
+  <desc id="dispDesc">The single call payment.processing_fee() in the report loop connects to three payments. Ana's payment is a Card, so Card's own version runs and returns 0.50. Ben's payment is a MobileWallet, so MobileWallet's own version runs and returns 0.25. Kai's payment is a GiftCard, which defines no version of its own, so lookup moves up to Payment's version, which returns 0.00.</desc>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="450" y="30" text-anchor="middle" font-size="21" font-weight="700" fill="#261F1D">One call in the loop, three answers</text>
+
+    <rect x="255" y="50" width="390" height="56" rx="10" fill="#FFEECA" stroke="#83671C" stroke-width="2.5"/>
+    <text x="450" y="86" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="22" font-weight="700" fill="#261F1D">payment.processing_fee()</text>
+
+    <line x1="450" y1="106" x2="150" y2="160" stroke="#261F1D" stroke-width="2"/>
+    <line x1="450" y1="106" x2="450" y2="160" stroke="#261F1D" stroke-width="2"/>
+    <line x1="450" y1="106" x2="750" y2="160" stroke="#261F1D" stroke-width="2"/>
+
+    <rect x="30" y="160" width="240" height="56" rx="10" fill="#FFFFFF" stroke="#261F1D" stroke-width="2"/>
+    <text x="150" y="195" text-anchor="middle" font-size="19" fill="#261F1D">Ana: a <tspan font-weight="700">Card</tspan></text>
+    <rect x="330" y="160" width="240" height="56" rx="10" fill="#FFFFFF" stroke="#261F1D" stroke-width="2"/>
+    <text x="450" y="195" text-anchor="middle" font-size="19" fill="#261F1D">Ben: a <tspan font-weight="700">MobileWallet</tspan></text>
+    <rect x="630" y="160" width="240" height="56" rx="10" fill="#FFFFFF" stroke="#261F1D" stroke-width="2"/>
+    <text x="750" y="195" text-anchor="middle" font-size="19" fill="#261F1D">Kai: a <tspan font-weight="700">GiftCard</tspan></text>
+
+    <line x1="150" y1="216" x2="150" y2="262" stroke="#261F1D" stroke-width="2"/>
+    <line x1="450" y1="216" x2="450" y2="262" stroke="#261F1D" stroke-width="2"/>
+    <line x1="750" y1="216" x2="750" y2="262" stroke="#261F1D" stroke-width="2" stroke-dasharray="7 5"/>
+
+    <rect x="30" y="262" width="240" height="110" rx="10" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="150" y="300" text-anchor="middle" font-size="19" font-weight="700" fill="#1E659D">Card's own version</text>
+    <text x="150" y="342" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">returns 0.50</text>
+
+    <rect x="330" y="262" width="240" height="110" rx="10" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="450" y="300" text-anchor="middle" font-size="19" font-weight="700" fill="#1E659D">MobileWallet's own</text>
+    <text x="450" y="323" text-anchor="middle" font-size="19" font-weight="700" fill="#1E659D">version</text>
+    <text x="450" y="355" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">returns 0.25</text>
+
+    <rect x="630" y="262" width="240" height="110" rx="10" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="750" y="296" text-anchor="middle" font-size="18" font-weight="700" fill="#204D3C">No version of its own,</text>
+    <text x="750" y="320" text-anchor="middle" font-size="18" font-weight="700" fill="#204D3C">so Payment's version</text>
+    <text x="750" y="355" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">returns 0.00</text>
+
+    <text x="450" y="400" text-anchor="middle" font-size="17" fill="#261F1D">The loop's line is the same every time. The class of each payment decides what runs.</text>
+  </g>
+</svg>
+
+<p>That is <strong>polymorphism</strong>: different types of object respond to the same method call in their own way, so the code making the call does not need to know which type it holds. The word comes from Greek, <em>poly</em> meaning "many" and <em>morph</em> meaning "form". Because the loop never names a type, adding <code>BankTransfer</code> needed no change to it.</p>
+<p>Python's built-in types already work this way. <code>len()</code> works on a string, a list, and a dictionary, and each type works out its own length:</p>
+<div class="mlrk-code"><pre>print(len('Kai'))
+print(len(['Ana', 'Ben']))
+print(len({'Rio': 120}))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>3
+2
+1</pre></div>
+<p>A string counts characters, a list counts elements, and a dictionary counts keys. The code calling <code>len()</code> does not care which one it was given.</p>
+
+<div class="mlrk-card">
+<p><strong>Pick the one sentence that defines polymorphism and names what it buys the calling code.</strong></p>
+<div id="q-define">
+  <button type="button" class="mlrk-choice" data-a="inherit">A subclass inherits every method from its parent class, so it never has to write its own.</button>
+  <button type="button" class="mlrk-choice" data-a="poly">Different types of object respond to the same method call in their own way, so the code making the call does not need to know which type it holds.</button>
+  <button type="button" class="mlrk-choice" data-a="branch">One function checks each object's type with <code>isinstance()</code> and runs the right branch for that type.</button>
+  <button type="button" class="mlrk-choice" data-a="same">Every object in a list comes from the same class, so a loop can call the same method on each one.</button>
+</div>
+<div id="q-definefb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<div class="mlrk-card">
+<p><strong>The shop owner wants one number: the total fees for the day.</strong> <code>payments</code> holds Ana's card, Ben's mobile wallet, and Kai's gift card from the methods version. Write the two missing lines, with no <code>isinstance()</code> and no <code>type()</code>.</p>
+<div class="mlrk-code"><pre>total_fees = 0
+_________________________          # line 1
+    _____________________          # line 2
+
+print(f'Fees today: ${total_fees:.2f}')
+# Fees today: $0.75</pre></div>
+<div class="mlrk-fillblank">
+  <label for="loop-line1"><strong>Line 1:</strong> the loop header</label>
+  <input type="text" id="loop-line1" autocomplete="off" spellcheck="false" placeholder="Click here to type line 1">
+  <label for="loop-line2"><strong>Line 2:</strong> the loop body</label>
+  <input type="text" id="loop-line2" autocomplete="off" spellcheck="false" placeholder="Click here to type line 2">
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="loop-check">Check both lines</button></div>
+<div id="loop-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Line 1 walks the <code>payments</code> list and names one element. Line 2 adds that element's fee to <code>total_fees</code>. The fee comes from calling the method on the element, written as the element's name, a dot, and <code>processing_fee()</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. Duck typing: no shared parent needed</h2>
+<p>So far every kind of payment got its methods from <code>Payment</code>, by inheritance. Now a rewards partner wants its points to show up in Pocket Till's report. The partner's team wrote its own <code>RewardPoints</code> class, and that class does not inherit from <code>Payment</code>. It does define both methods the report calls.</p>
+<p>Code can decide whether it can use an object in one of two ways. <strong>Checking the class</strong> asks "What is this object's class?", with <code>isinstance(item, Payment)</code>, and turns away any object whose class it does not name. <strong>Duck typing</strong> asks "Can this object do what I need?" It just calls the method, and Python's attribute lookup finds it on whatever class the object came from. The name comes from an old saying: "If it walks like a duck and it quacks like a duck, then it must be a duck."</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The RewardPoints version</div><pre>class RewardPoints:    # does not inherit from Payment
+    def __init__(self, name, amount, days_ago):
+        self.name = name
+        self.amount = amount
+        self.days_ago = days_ago
+
+    # defines the method the report calls
+    def processing_fee(self):
+        return 0.10
+
+    def can_refund(self):
+        return self.days_ago &lt;= 7
+
+
+points = RewardPoints('Lee', 12, days_ago=2)
+# Ana, Kai, Lee
+report = [payments[0], payments[2], points]
+
+# Checking the class: Lee is skipped, though RewardPoints
+# has both methods
+for item in report:
+    if isinstance(item, Payment):
+        fee = item.processing_fee()
+        marker = ' (refundable)' if item.can_refund() else ''
+        print(f'{item.name} paid ${item.amount}, fee ${fee:.2f}{marker}')
+
+print('---')
+
+# Duck typing: every item that has both methods works
+for item in report:
+    fee = item.processing_fee()
+    marker = ' (refundable)' if item.can_refund() else ''
+    print(f'{item.name} paid ${item.amount}, fee ${fee:.2f}{marker}')</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the RewardPoints version</div><pre>Ana paid $40, fee $0.50 (refundable)
+Kai paid $25, fee $0.00
+---
+Ana paid $40, fee $0.50 (refundable)
+Kai paid $25, fee $0.00
+Lee paid $12, fee $0.10 (refundable)</pre></div>
+<p><code>len()</code> relies on duck typing too. It calls its argument's <code>__len__</code> method without checking the argument's type. <code>list</code> and <code>str</code> do not inherit from each other, but each defines <code>__len__</code>, and so can any class you write:</p>
+<div class="mlrk-code"><pre>class Cart:
+    def __init__(self, items):
+        self.items = items
+
+    # len() calls __len__ without checking the class
+    def __len__(self):
+        return len(self.items)
+
+
+cart = Cart(['mug', 'tea', 'spoon', 'jam'])
+print(len(cart))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>4</pre></div>
+<p>Inheritance is one way to get polymorphism, because every subclass receives the parent's methods. Duck typing is another, based on what an object can do rather than on its family tree. So polymorphism can come from inheritance, but it does not require it.</p>
+<p>Duck typing has a cost. Python checks nothing when the object is created, so a missing method shows up only when code calls it.</p>
+
+<div class="mlrk-card">
+<p><strong>A second partner sends a <code>Voucher</code> class.</strong> It defines <code>processing_fee()</code> but not <code>can_refund()</code>, and it does not inherit from <code>Payment</code>.</p>
+<div class="mlrk-code"><pre>class Voucher:
+    def __init__(self, name, amount, days_ago):
+        self.name = name
+        self.amount = amount
+        self.days_ago = days_ago
+
+    def processing_fee(self):
+        return 0.00
+
+
+voucher = Voucher('Max', 15, days_ago=1)
+# Ana, Lee, Max, Kai
+report = [payments[0], points, voucher, payments[2]]
+
+for item in report:
+    fee = item.processing_fee()
+    marker = ' (refundable)' if item.can_refund() else ''
+    print(f'{item.name} paid ${item.amount}, fee ${fee:.2f}{marker}')</pre></div>
+<p><strong>What does the duck-typed loop do?</strong></p>
+<div id="q-duck">
+  <button type="button" class="mlrk-choice" data-a="all">Prints four lines. Max's line has no <code>(refundable)</code> marker.</button>
+  <button type="button" class="mlrk-choice" data-a="crash">Prints Ana's and Lee's lines, then stops with <code>AttributeError: 'Voucher' object has no attribute 'can_refund'</code>.</button>
+  <button type="button" class="mlrk-choice" data-a="create">Stops with an error on the line <code>voucher = Voucher('Max', 15, days_ago=1)</code>, before the loop runs.</button>
+  <button type="button" class="mlrk-choice" data-a="skip">Prints Ana's, Lee's, and Kai's lines and quietly skips Max.</button>
+</div>
+<div id="q-duckfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Writing the contract down</h2>
+<p>The report calls <code>processing_fee()</code> and <code>can_refund()</code> on every item. Those two method names are the group's <strong>shared interface</strong>, or <strong>contract</strong>: the set of method names every type in the group promises to define. A comment above <code>Payment</code> can record the contract, but a comment cannot enforce it. A missing method stays hidden in two ways:</p>
+<ul>
+  <li>A class that does not inherit from <code>Payment</code>, like <code>Voucher</code>, fails only when the loop calls the missing method.</li>
+  <li>A subclass of <code>Payment</code> whose author forgets an override does not fail at all. It inherits <code>Payment</code>'s version and gives a wrong answer.</li>
+</ul>
+<p>Here is the second case, using the methods version of <code>Payment</code>:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The forgotten-override version</div><pre>class BankTransfer(Payment):
+    # Meant to charge a $1.00 fee, but its author
+    # forgot processing_fee()
+    def can_refund(self):
+        return self.days_ago &lt;= 30
+
+
+transfer = BankTransfer('Rio', 120, days_ago=5)
+print(transfer.processing_fee())</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the forgotten-override version</div><pre>0.0</pre></div>
+<p>The report would show a $0.00 fee for Rio again, with no error. An <strong>abstract base class (ABC)</strong> fixes this by writing the contract as code. Python then checks it every time an object is created:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The abstract base class version</div><pre>from abc import ABC, abstractmethod
+
+
+# Contract: every kind of payment defines
+#   processing_fee()   what the shop pays to accept this payment
+#   can_refund()       whether this payment can still be refunded
+# Inherits from ABC, so Payment is an abstract base class
+class Payment(ABC):
+    def __init__(self, name, amount, days_ago):
+        self.name = name
+        self.amount = amount
+        self.days_ago = days_ago
+
+    # Every subclass must define processing_fee()
+    @abstractmethod
+    def processing_fee(self):
+        return 0.00    # an abstract method can still have a body
+
+    # Every subclass must define can_refund()
+    @abstractmethod
+    def can_refund(self):
+        return False
+
+
+class Card(Payment):
+    def processing_fee(self):
+        return 0.50
+
+    def can_refund(self):
+        return self.days_ago &lt;= 60
+
+
+class BankTransfer(Payment):
+    # Forgot processing_fee()
+    def can_refund(self):
+        return self.days_ago &lt;= 30
+
+
+card = Card('Ana', 40, days_ago=45)
+print(card.processing_fee())
+
+transfer = BankTransfer('Rio', 120, days_ago=5)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — the abstract base class version (traceback trimmed to its last line)</div><pre>0.5
+TypeError: Can't instantiate abstract class BankTransfer without an implementation for abstract method 'processing_fee'</pre></div>
+<p><code>@abstractmethod</code> marks a method every subclass must define. <code>Card</code> defines both, so it is a <strong>concrete class</strong>, one you can instantiate. <code>BankTransfer</code> leaves <code>processing_fee()</code> out, so Python raises <code>TypeError</code> on the line that creates Rio's transfer, long before any report runs. <code>Payment</code> itself cannot be created either, because its own methods are still abstract:</p>
+<div class="mlrk-code"><pre>Payment('Zoe', 5, days_ago=0)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output (traceback trimmed to its last line)</div><pre>TypeError: Can't instantiate abstract class Payment without an implementation for abstract methods 'can_refund', 'processing_fee'</pre></div>
+<p>An abstract method can still have a body. A subclass reaches it with <code>super()</code>, for example <code>return super().processing_fee()</code> to get <code>0.00</code>. Marking it abstract still makes every subclass write that line, so every kind of payment decides its own fee on purpose.</p>
+
+<div class="mlrk-card">
+<p><strong>With <code>Payment</code> as the abstract base class, a gift card is written the way it was in the methods version, except it now defines <code>can_refund()</code>.</strong></p>
+<div class="mlrk-code"><pre>class GiftCard(Payment):
+    def can_refund(self):
+        return False
+
+
+gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
+<p><strong>What happens on the last line?</strong></p>
+<div id="q-abc">
+  <button type="button" class="mlrk-choice" data-a="ok"><code>gift</code> is created, and <code>gift.processing_fee()</code> returns <code>0.0</code> from <code>Payment</code>'s body.</button>
+  <button type="button" class="mlrk-choice" data-a="type"><code>TypeError: Can't instantiate abstract class GiftCard without an implementation for abstract method 'processing_fee'</code></button>
+  <button type="button" class="mlrk-choice" data-a="attr"><code>gift</code> is created, and the error comes later, when the report calls <code>gift.processing_fee()</code>.</button>
+</div>
+<div id="q-abcfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<h3>Abstract base class or duck typing?</h3>
+<p>Both let one loop treat many types of object the same way, and each one fails in a different case:</p>
+<ul>
+  <li>An <strong>abstract base class</strong> catches a missing method the moment the object is created. It fails when a class cannot or should not inherit from your base class, like <code>RewardPoints</code>, which another team wrote. A class that never inherits from <code>Payment</code> is never checked against it.</li>
+  <li><strong>Duck typing</strong> works with any class that defines the methods, including classes you did not write. It fails late: a missing method shows up only when code calls it, possibly halfway through a report.</li>
+</ul>
+<p>With duck typing, the written contract is the only record of the agreement, so writing it down for partners matters even more.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Summary &amp; reflection</h2>
+<p>A function that asks <code>isinstance()</code> about every object needs a new branch for every new kind, and a missed branch gives a wrong answer without an error. Moving each branch into its own class lets one loop call <code>payment.processing_fee()</code> on anything and get that kind's answer. That is polymorphism. Duck typing gets the same effect without a shared parent, and finds a missing method only when it is called. An abstract base class with <code>@abstractmethod</code> refuses an incomplete subclass the moment it is created.</p>
+<label for="reflect"><strong>In 2-3 sentences:</strong> Pocket Till's own team adds a new kind of payment every few months. The report also lists payments from three partner apps, each with its own class that Pocket Till did not write. For each group, would you enforce the contract with an abstract base class or write down a duck-typed contract? For each choice, name the case in which the other option would fail.</label>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/python-compiler.html" target="_blank" rel="noopener">Python Tutor</a> — paste the methods version in and step through the report loop. It draws each payment object and shows which class's <code>processing_fee()</code> runs on each pass.</li>
+  <li><a href="https://www.youtube.com/watch?v=x3v9zMX1s4s" target="_blank" rel="noopener">Corey Schafer: Duck Typing and Asking Forgiveness, Not Permission</a> — a 15-minute video that builds duck typing from a duck-and-person example, then shows a common way to handle a missing method with <code>try</code>/<code>except</code>.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "oop-polymorphism-duck-typing-abc";
+  const TITLE = "The Payment the Report Got Wrong — Polymorphism and Duck Typing";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  /* ---- section 3: what the isinstance chain prints for a new kind ---- */
+  K.quiz({
+    id: "act-rio-predict",
+    buttonSelector: "#q-rio .mlrk-choice",
+    feedbackSelector: "#q-riofb",
+    correct: "zero",
+    answerLabel: "Rio paid $120, fee $0.00",
+    feedback: {
+      zero: "A BankTransfer is neither a Card nor a MobileWallet, so both functions fall through to their else branch. The else branch of processing_fee returns 0.00, so the shop's $1.00 fee never reaches the report. The else branch of can_refund was written for gift cards and returns False, so the marker is left off and Rio's refund is refused. Nothing crashes, so nobody notices until a customer complains.",
+      right: "That is the line the shop needs, but nothing in the two functions knows about bank transfers. A BankTransfer matches neither isinstance test, so both functions run their else branch: a 0.00 fee and a refund answer of False. To get this line, someone has to add a branch to each function, or move the rules into the classes.",
+      error: "Python raises no error here. An if/elif chain with an else branch always returns something: any payment that matches no isinstance test lands in else. That is the danger. processing_fee returns 0.00 and can_refund returns False for Rio, and the report prints a wrong line with no warning.",
+      skip: "The loop has no isinstance test of its own, so it calls both functions on every payment, Rio's included. The wrong answers come from inside the functions: the else branches return a 0.00 fee and False for the refund, so Rio's line prints with the wrong fee and no marker."
+    }
+  });
+
+  /* ---- section 3: each branch becomes a method on the class it names ---- */
+  K.dragDrop("#refactor-dd", "act-refactor-dd");
+  K.selfCheck({
+    buttonSelector: "#refactor-check",
+    feedbackSelector: "#refactor-fb",
+    mapping: {
+      "chip-fee-card": {expectedId: "zone-card", label: "return 0.50 (the Card branch of processing_fee)", expectedLabel: "Card"},
+      "chip-fee-wallet": {expectedId: "zone-wallet", label: "return 0.25 (the MobileWallet branch of processing_fee)", expectedLabel: "MobileWallet"},
+      "chip-fee-else": {expectedId: "zone-payment", label: "return 0.00 (the else branch of processing_fee, so GiftCard inherits it)", expectedLabel: "Payment"},
+      "chip-ref-card": {expectedId: "zone-card", label: "return self.days_ago &lt;= 60 (the Card branch of can_refund)", expectedLabel: "Card"},
+      "chip-ref-wallet": {expectedId: "zone-wallet", label: "return self.days_ago &lt;= 14 (the MobileWallet branch of can_refund)", expectedLabel: "MobileWallet"},
+      "chip-ref-else": {expectedId: "zone-payment", label: "return False (the else branch of can_refund, so GiftCard inherits it)", expectedLabel: "Payment"}
+    }
+  });
+
+  /* ---- section 4: define polymorphism ---- */
+  K.quiz({
+    id: "act-define-poly",
+    buttonSelector: "#q-define .mlrk-choice",
+    feedbackSelector: "#q-definefb",
+    correct: "poly",
+    answerLabel: "Different types of object respond to the same method call in their own way, so the code making the call does not need to know which type it holds.",
+    feedback: {
+      poly: "This sentence names both halves. Each type answers the same call in its own way, the way Card and MobileWallet each return their own fee and str, list, and dict each work out their own len(). The benefit is on the calling side: the report loop never needs to know which type it holds, so a new type needs no change to the loop.",
+      inherit: "That describes inheritance, and it is not even true of the payments: Card writes its own processing_fee() precisely because the inherited one gives the wrong fee. Polymorphism is about the caller. The loop calls the same method on every payment and does not need to know which type it holds.",
+      branch: "That is the isinstance version this reading replaced. A function that checks each type has to know every type, and it needs a new branch for every new one. Polymorphism is the opposite: the calling code does not need to know which type it holds, because each type answers the call itself.",
+      same: "The report's list holds a Card, a MobileWallet, and a GiftCard, three different classes, and len() takes a str, a list, or a dict. Polymorphism is what lets one call work across different types: each type responds in its own way, and the code making the call does not need to know which type it holds."
+    }
+  });
+
+  /* ---- section 4: write the loop with no isinstance/type ---- */
+  function norm(s){ return s.trim().replace(/\s+/g,"").replace(/[‘’]/g,"'"); }
+  const l1 = document.getElementById("loop-line1");
+  const l2 = document.getElementById("loop-line2");
+  const loopFb = document.getElementById("loop-fb");
+  K.Scoring.register("act-write-loop", 1, "quiz");
+  let loopAttempts = 0, loopDone = false;
+  document.getElementById("loop-check").addEventListener("click", function(){
+    if(loopDone) return;
+    const a = norm(l1.value), b = norm(l2.value);
+    const both = a + " " + b;
+    loopAttempts++;
+    const header = a.match(/^for([A-Za-z_]\w*)inpayments:$/);
+    const name = header ? header[1] : null;
+    const esc = name ? name.replace(/[$]/g,"") : "";
+    const bodyOk = !!name && (new RegExp("^total_fees\\+=" + esc + "\\.processing_fee\\(\\)$").test(b) ||
+                              new RegExp("^total_fees=total_fees\\+" + esc + "\\.processing_fee\\(\\)$").test(b) ||
+                              new RegExp("^total_fees=" + esc + "\\.processing_fee\\(\\)\\+total_fees$").test(b));
+    const tail = loopAttempts >= 2 ? "" : '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+    let msg = null;
+    if(header && bodyOk){
+      K.Scoring.award("act-write-loop", loopAttempts===1?1:0.5);
+      loopFb.className = "mlrk-feedback mlrk-show mlrk-good";
+      loopFb.innerHTML = "<strong>Correct.</strong> <code>" + name + ".processing_fee()</code> runs the version on each payment's own class: 0.50 for Ana's card, 0.25 for Ben's wallet, and <code>Payment</code>'s 0.00 for Kai's gift card. That adds up to 0.75. The loop never names a type, so a <code>BankTransfer</code> added tomorrow would be counted with no change to these two lines.";
+      loopDone = true;
+    } else if(/isinstance|type\(/.test(both)){
+      msg = "<strong>Take the type check out.</strong> Every payment already has a <code>processing_fee()</code> method, and each class returns its own fee, so the loop can call the method on every element without asking which kind it is. A type check here would need a new branch for every new kind of payment, which is the problem the refactor removed.";
+    } else if(/processing_fee\((?!\))/.test(b)){
+      msg = "<strong>Call the method on the payment.</strong> <code>processing_fee(payment)</code> is the old function, and the refactor deleted it. The rule now lives on each class, so write the element's name, a dot, and <code>processing_fee()</code> with empty parentheses.";
+    } else if(header && !bodyOk){
+      msg = "<strong>Line 1 is right, line 2 is not yet.</strong> Line 2 adds one payment's fee to the running total. Use the element name from line 1, <code>" + name + "</code>, then a dot and <code>processing_fee()</code>, and add the result to <code>total_fees</code> with <code>+=</code>.";
+    } else if(/^for\w+inpayments$/.test(a)){
+      msg = "<strong>Line 1 needs a colon at the end.</strong> A <code>for</code> header ends in <code>:</code> because an indented block follows it.";
+    } else {
+      msg = "<strong>Line 1 is not a loop over <code>payments</code> yet.</strong> It needs the word <code>for</code>, a name for one element, the word <code>in</code>, the list <code>payments</code>, and a colon.";
+    }
+    if(msg){
+      if(loopAttempts >= 2){
+        K.Scoring.award("act-write-loop", 0);
+        loopFb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        loopFb.innerHTML = "<strong>Here's one answer:</strong><pre>for payment in payments:\n    total_fees += payment.processing_fee()</pre>Each pass calls the method on that payment, and the payment's own class decides the fee. No line asks which kind of payment it is.";
+        loopDone = true;
+      } else {
+        loopFb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        loopFb.innerHTML = msg + tail;
+      }
+    }
+    loopFb.setAttribute("tabindex","-1"); loopFb.focus();
+  });
+
+  /* ---- section 5: duck typing finds a missing method late ---- */
+  K.quiz({
+    id: "act-duck-predict",
+    buttonSelector: "#q-duck .mlrk-choice",
+    feedbackSelector: "#q-duckfb",
+    correct: "crash",
+    answerLabel: "Prints Ana's and Lee's lines, then stops with AttributeError: 'Voucher' object has no attribute 'can_refund'.",
+    feedback: {
+      crash: "Ana's card and Lee's RewardPoints both define processing_fee() and can_refund(), so their lines print. Max's voucher.processing_fee() returns 0.00, but Voucher has no can_refund(), so the next line raises AttributeError and the program stops. Kai's line is never printed. Creating the voucher raised nothing, so the gap stayed hidden until the loop reached it.",
+      all: "That would need Voucher to have a can_refund() method that returns False. It has none at all. A missing method is not the same as a method that says no: when the loop calls voucher.can_refund(), Python raises AttributeError and the program stops before Max's line or Kai's line prints.",
+      create: "Python does not check which methods an object has when it is created. Voucher has a working __init__, so voucher is created without complaint. The problem shows up only when the loop calls the missing can_refund(), which is the late failure that comes with duck typing.",
+      skip: "The duck-typed loop has no isinstance test, so it skips nothing. It calls can_refund() on Max's voucher like every other item, Python raises AttributeError, and the program stops. Kai's line never prints either."
+    }
+  });
+
+  /* ---- section 6: an ABC refuses an incomplete subclass at creation ---- */
+  K.quiz({
+    id: "act-abc-predict",
+    buttonSelector: "#q-abc .mlrk-choice",
+    feedbackSelector: "#q-abcfb",
+    correct: "type",
+    answerLabel: "TypeError: Can't instantiate abstract class GiftCard without an implementation for abstract method 'processing_fee'",
+    feedback: {
+      type: "processing_fee() is marked @abstractmethod on Payment, so every subclass must define it, even one whose fee is the standard 0.00. GiftCard defines only can_refund(), so it is not a concrete class, and Python refuses to create one. The fix is a one-line method, return super().processing_fee(), which reaches the body of Payment's abstract method.",
+      ok: "That is what happened when Payment was an ordinary class: GiftCard inherited processing_fee() and needed no method of its own. Once processing_fee() is marked @abstractmethod, having a body on Payment is not enough. Every subclass must define the method itself, so Python refuses to create a GiftCard and raises TypeError.",
+      attr: "That is how duck typing fails, late and at the call. An abstract base class moves the failure earlier: Python checks for every @abstractmethod when the object is created, so the TypeError comes on the line gift = GiftCard(...), before any report calls a method."
+    }
+  });
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:15});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically — select the page text and copy manually.";
+  }});
+})();
+</script>
+</body></html>

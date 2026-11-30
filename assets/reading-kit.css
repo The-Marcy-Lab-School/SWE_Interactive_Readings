@@ -102,6 +102,9 @@ main.mlrk-main{padding:2rem 1.2rem 5rem}
 .mlrk-draggable{border:2px solid var(--mlrk-bg-brand-deep);border-radius:8px;padding:.4rem .7rem;
   background:var(--mlrk-white);cursor:grab;font-weight:600}
 .mlrk-draggable[aria-grabbed="true"]{opacity:.5}
+.mlrk-draggable[aria-pressed="true"]{background:var(--mlrk-callout-blue-fill);box-shadow:0 0 0 3px var(--mlrk-bg-brand-deep)}
+.mlrk-dropzone{cursor:pointer}
+.mlrk-dd-howto{margin:.2rem 0 .5rem}
 .mlrk-drag-source{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.8rem}
 
 /* order-the-steps */

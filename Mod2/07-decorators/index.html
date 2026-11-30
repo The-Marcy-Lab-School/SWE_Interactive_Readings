@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Fee for a Ride Nobody Accepted — Decorators in Python</title>
+<link rel="stylesheet" href="../../assets/brand-tokens.css">
+<link rel="stylesheet" href="../../assets/reading-kit.css">
+<style>
+.mlrk-illustration{width:100%;max-width:880px;height:auto;margin-top:1.1rem;margin-bottom:1.1rem;display:block}
+.mlrk-fillblank input{border:2px solid var(--mlrk-gray-500);border-radius:8px;padding:.4rem .6rem;width:24rem;font-family:var(--mlrk-font-code)}
+.mlrk-code pre{margin:0;font-family:var(--mlrk-font-code)}
+.mlrk-outlabel{display:block;font-size:1em;letter-spacing:.07em;text-transform:uppercase;opacity:.85;margin-bottom:.5rem}
+.mlrk-code + .mlrk-code{margin-top:.8rem}
+.mlrk-blanklabel{display:block;margin-top:.6rem;font-weight:700}
+@media(max-width:650px){.mlrk-illustration{max-width:100%}.mlrk-fillblank input{width:100%}}
+</style>
+</head><body>
+
+<header class="mlrk-header"><div class="mlrk-wrap">
+<div class="mlrk-eyebrow">Interactive reading</div>
+<h1>The Fee for a Ride Nobody Accepted — Decorators in Python</h1>
+<div class="mlrk-meta">
+  <span class="mlrk-pill">~20 minutes</span>
+  <span class="mlrk-pill">Interactive</span>
+  <span class="mlrk-pill">No setup needed to read</span>
+</div>
+</div></header>
+
+<div class="mlrk-progress-track"><div id="bar" class="mlrk-progress-bar"></div></div>
+
+<main class="mlrk-main"><div class="mlrk-wrap">
+
+<section class="mlrk-section">
+<h2>1. The fee for a ride nobody accepted</h2>
+<p>Curbside is a ride-hailing app: a rider requests a ride, a nearby driver accepts it, and the trip ends as completed. A rider who cancels after a driver has accepted pays a $5 fee, because that driver is already on the way. Last week a rider named Jordan Reyes cancelled a ride that no driver had accepted, and Curbside charged the $5 fee anyway.</p>
+<p>Each ride moves through its statuses in a fixed order, and each step is allowed from only one status:</p>
+<ul>
+  <li>A ride can be accepted only while it is <code>'requested'</code>.</li>
+  <li>A ride can be completed, or cancelled with a fee, only after it is <code>'accepted'</code>.</li>
+</ul>
+<p>Here is the <code>Ride</code> class behind those rules, written with only what you have learned so far:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The Ride class, first version</div><pre>class Ride:
+    def __init__(self, number, rider_name):
+        self.number = number
+        self.rider_name = rider_name
+        self._status = 'requested'
+
+    @property
+    def status(self):
+        return self._status
+
+    def accept(self):
+        if self._status != 'requested':
+            print('Ride must be requested to use accept.')
+            return
+        self._status = 'accepted'
+
+    def complete(self):
+        if self._status != 'accepted':
+            print('Ride must be accepted to use complete.')
+            return
+        self._status = 'completed'
+
+    def cancel_with_fee(self):
+        self._status = 'cancelled'
+
+
+jordan = Ride(5521, 'Jordan Reyes')
+jordan.complete()
+jordan.cancel_with_fee()
+print(jordan.status)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Ride must be accepted to use complete.
+cancelled</pre></div>
+<p><code>status</code> is a property with no setter, so code outside the class cannot assign it. Every change goes through <code>accept()</code>, <code>complete()</code>, or <code>cancel_with_fee()</code>.</p>
+<p><code>complete()</code> refused, as it should: Jordan's ride was never accepted. <code>cancel_with_fee()</code> let the change through, and Jordan paid the fee.</p>
+<p><code>accept()</code> and <code>complete()</code> start with the same three-line guard: an <code>if</code> that compares <code>self._status</code> with one required status, a <code>print()</code> that says why the call was refused, and a <code>return</code> that stops the method before it changes anything. Only the required status and the method name in the message differ. Whoever wrote <code>cancel_with_fee()</code> forgot to paste those three lines, and nothing warned them. Every new method that depends on a status needs one more copy.</p>
+<p>A <strong>decorator</strong> fixes this. You write the guard once, as a function, and attach it to a method by writing its name above the method, like <code>@requires_accepted</code>. A reader can then see the rule right where the method is defined. A decorator is built from two tools you already have: a higher-order function, and the closure it returns.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>2. Technical vocabulary</h2>
+<p>Flip each card before you work through the activities.</p>
+<div class="mlrk-grid">
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Decorator</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Decorator</strong><br>A decorator is a higher-order function that takes a function, wraps it in another function, and returns the wrapper. The wrapper can run code before and after the original. <code>requires_accepted</code> is a decorator.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Wrapper</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Wrapper</strong><br>A wrapper is the inner function a decorator returns. The wrapper is what gets called in place of the original function. It is a closure: it keeps the original function the decorator was given, so it can call that function later.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@ syntax</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@ syntax</strong><br>The @ syntax applies a decorator. Writing <code>@requires_accepted</code> above <code>def complete</code> is the same as reassigning the method to the decorator's result: <code>complete = requires_accepted(complete)</code>.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Decorator factory</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Decorator factory</strong><br>A decorator factory is a function that takes an argument and builds a decorator from that argument. <code>@requires_status('accepted')</code> first calls <code>requires_status('accepted')</code>, which returns a decorator, and then applies that decorator to the method. <code>@app.route("/")</code> in Flask works the same way.</span></button>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>3. Wrapping a function</h2>
+<p>Start with a smaller job than guarding a ride: print a line before and after a function runs, without editing that function. The <code>announce</code> function does that:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">announce and greet</div><pre>def announce(func):                 # takes a function as its parameter
+    def wrapper(name):              # the wrapper, defined inside announce()
+        print('--- starting ---')   # runs before func
+        func(name)                  # wrapper closes over func
+        print('--- finished ---')   # runs after func
+    return wrapper                  # returns the wrapper without calling it
+
+
+def greet(name):
+    print(f'Hi, {name}!')
+
+
+greet('Maya')
+
+announced_greet = announce(greet)   # announced_greet now refers to wrapper
+announced_greet('Maya')</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Hi, Maya!
+--- starting ---
+Hi, Maya!
+--- finished ---</pre></div>
+<ul>
+  <li><code>announce</code> takes a function, <code>func</code>, defines a <strong>wrapper</strong> that calls <code>func</code> with a line printed on each side, and returns the wrapper.</li>
+  <li><code>wrapper</code> uses <code>func</code>, a variable from the function around it, so <code>wrapper</code> is a closure over <code>func</code>. It keeps <code>func</code> after <code>announce</code> has returned, and calls it every time <code>wrapper</code> is called.</li>
+  <li><code>greet</code> is never edited, and <code>wrapper</code> does not need to know what <code>greet</code> does. Each function does one job.</li>
+</ul>
+
+<h3>When the wrapped function returns a value</h3>
+<p>Curbside's <code>pickup_text</code> function returns a message instead of printing it. Wrap it with the same <code>announce</code> and print the result:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">announce wrapping pickup_text</div><pre>def announce(func):
+    def wrapper(name):
+        print('--- starting ---')
+        func(name)
+        print('--- finished ---')
+    return wrapper
+
+
+def pickup_text(name):
+    return f'{name}, your driver is here!'
+
+
+announced_pickup = announce(pickup_text)
+print(announced_pickup('Maya'))</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>--- starting ---
+--- finished ---
+None</pre></div>
+<p>The message is gone. <code>wrapper</code> calls <code>func(name)</code> and throws away what comes back. <code>wrapper</code> itself has no <code>return</code> statement, so it returns <code>None</code>, the value every function returns when it reaches its end without one. A wrapper that drops the return value breaks every function with a <code>return</code> in it.</p>
+
+<div class="mlrk-card">
+<p><strong>Fix <code>wrapper</code> so that it hands back the wrapped function's return value.</strong> The closing line still has to print after the call. After your fix, the last line of output should be <code>Maya, your driver is here!</code> instead of <code>None</code>.</p>
+<div class="mlrk-code"><pre>def announce(func):
+    def wrapper(name):
+        print('--- starting ---')
+        ____________________        # blank 1
+        print('--- finished ---')
+        ____________________        # blank 2
+    return wrapper</pre></div>
+<label class="mlrk-blanklabel" for="ret1-input">Blank 1</label>
+<div class="mlrk-fillblank"><input type="text" id="ret1-input" autocomplete="off" spellcheck="false" placeholder="Click here to type blank 1"></div>
+<label class="mlrk-blanklabel" for="ret2-input">Blank 2</label>
+<div class="mlrk-fillblank"><input type="text" id="ret2-input" autocomplete="off" spellcheck="false" placeholder="Click here to type blank 2"></div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="ret-check">Check both</button></div>
+<div id="ret-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>The value has to survive the <code>print('--- finished ---')</code> line, so store it in a variable when you call <code>func</code>. Then hand that variable back on the last line of <code>wrapper</code>.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>4. The @ syntax</h2>
+<p><code>announced_greet = announce(greet)</code> creates a second name, and the original <code>greet</code> still exists unwrapped. Any code that calls <code>greet</code> instead of <code>announced_greet</code> skips the wrapper. The <strong>@ syntax</strong> wraps the function under its own name:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">greet, decorated</div><pre># announce is unchanged from the first example
+def announce(func):
+    def wrapper(name):
+        print('--- starting ---')
+        func(name)
+        print('--- finished ---')
+    return wrapper
+
+
+@announce          # the same as greet = announce(greet)
+def greet(name):
+    print(f'Hi, {name}!')
+
+
+greet('Maya')      # greet now refers to the wrapper</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>--- starting ---
+Hi, Maya!
+--- finished ---</pre></div>
+<ul>
+  <li>Writing <code>@announce</code> directly over <code>def greet</code> means <code>greet = announce(greet)</code>. The name <code>greet</code> now refers to the wrapper, so every call goes through the wrapper, and the unwrapped version has no name left.</li>
+  <li>A function used this way is called a <strong>decorator</strong>. Python runs the decorator once, when it reaches the definition, not each time the function is called.</li>
+  <li><code>@property</code> and <code>@dataclass</code> are decorators that Python provides, which is why they are written the same way.</li>
+</ul>
+
+<div class="mlrk-card">
+<p><code>func.__name__</code> is a function's name as a string. <strong>This version of <code>announce</code> prints a line as soon as it is called, before it builds the wrapper.</strong></p>
+<div class="mlrk-code"><pre>def announce(func):
+    print(f'decorating {func.__name__}')
+    def wrapper(name):
+        print('--- starting ---')
+        func(name)
+        print('--- finished ---')
+    return wrapper
+
+
+@announce
+def greet(name):
+    print(f'Hi, {name}!')
+
+
+print('ready')
+greet('Maya')</pre></div>
+<p><strong>Click the five output lines in the order they print.</strong> Click a line again to take it back out.</p>
+<ul class="mlrk-orderlist" id="at-order">
+  <li class="mlrk-orderitem" data-step="starting"><span class="mlrk-order-num"></span> <span><code>--- starting ---</code></span></li>
+  <li class="mlrk-orderitem" data-step="ready"><span class="mlrk-order-num"></span> <span><code>ready</code></span></li>
+  <li class="mlrk-orderitem" data-step="finished"><span class="mlrk-order-num"></span> <span><code>--- finished ---</code></span></li>
+  <li class="mlrk-orderitem" data-step="decorating"><span class="mlrk-order-num"></span> <span><code>decorating greet</code></span></li>
+  <li class="mlrk-orderitem" data-step="hi"><span class="mlrk-order-num"></span> <span><code>Hi, Maya!</code></span></li>
+</ul>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="at-check">Check my order</button></div>
+<div id="at-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p>Rewrite <code>@announce</code> as the line it stands for, <code>greet = announce(greet)</code>, placed right after the <code>def greet</code> block. Then read the program from top to bottom.</p>
+</details>
+<details class="mlrk-hint"><summary>Why this order? (open after you check)</summary>
+<p><code>@announce</code> calls <code>announce(greet)</code> as soon as Python reaches the definition, so <code>decorating greet</code> prints first. Defining <code>wrapper</code> prints nothing. <code>print('ready')</code> runs next. Then <code>greet('Maya')</code> calls the wrapper, because the name <code>greet</code> now refers to the wrapper, and the wrapper prints its three lines.</p>
+</details>
+</section>
+
+<section class="mlrk-section">
+<h2>5. A decorator that refuses</h2>
+<p>Back to Curbside. The guard lives in <code>complete()</code>, and <code>cancel_with_fee()</code> has none. A decorator can hold the guard once, for both methods:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">requires_accepted and the Ride class</div><pre>def requires_accepted(method):
+    def wrapper(self):                  # self is the ride
+        if self.status != 'accepted':
+            print(f'Ride must be accepted to use {method.__name__}.')
+            return                      # refuses: the method's body never runs
+        return method(self)             # allowed: runs the original method
+    return wrapper
+
+
+class Ride:
+    # __init__, the status property, and accept() are unchanged
+
+    @requires_accepted                  # complete() needs 'accepted'
+    def complete(self):
+        self._status = 'completed'
+
+    @requires_accepted                  # one decorator guards a second method
+    def cancel_with_fee(self):
+        self._status = 'cancelled'
+
+
+jordan = Ride(5521, 'Jordan Reyes')
+jordan.cancel_with_fee()
+print(jordan.status)
+
+jordan.accept()
+jordan.cancel_with_fee()
+print(jordan.status)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Ride must be accepted to use cancel_with_fee.
+requested
+cancelled</pre></div>
+<ul>
+  <li>A decorator can wrap a method as well as a function. The class stores the wrapper under the method's name, so Python passes the ride into the wrapper as its first argument, <code>self</code>, exactly as it would pass the ride into the method.</li>
+  <li>The wrapper tests the status before it calls the method. When the status is wrong, the wrapper prints why and returns without calling <code>method</code>, so the method's body never runs and the status stays <code>'requested'</code>.</li>
+  <li>The decorator is named for the rule it enforces, so <code>@requires_accepted</code> states the rule right over each method it guards.</li>
+  <li><code>method.__name__</code> lets one decorator name whichever method it refused, so the same decorator guards <code>complete()</code> and <code>cancel_with_fee()</code>.</li>
+</ul>
+<p>The diagram shows what the name <code>complete</code> refers to once the class is defined:</p>
+
+<svg class="mlrk-illustration" viewBox="0 0 880 430" role="img" aria-labelledby="wrapTitle wrapDesc" xmlns="http://www.w3.org/2000/svg">
+  <title id="wrapTitle">After @requires_accepted, the name complete refers to the wrapper</title>
+  <desc id="wrapDesc">On the left, a box labelled Ride.complete, the method's name, has an arrow pointing to a large box labelled wrapper(self). Inside the wrapper box are two steps: step 1, if the status is not 'accepted', print why and return, so the original method never runs; step 2, otherwise return method(self). At the bottom of the wrapper box a smaller box reads closes over: method. An arrow runs from that smaller box down to a box labelled the original complete(), which contains the line self._status = 'completed'. On the lower left, a dashed grey box says requires_accepted has already returned.</desc>
+  <defs>
+    <marker id="wrapArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#261F1D"/>
+    </marker>
+  </defs>
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="440" y="30" text-anchor="middle" font-size="22" font-weight="700" fill="#261F1D">After @requires_accepted, complete refers to the wrapper</text>
+
+    <rect x="12" y="76" width="210" height="80" rx="10" fill="#FFEECA" stroke="#83671C" stroke-width="2.5"/>
+    <text x="117" y="110" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" font-weight="700" fill="#261F1D">Ride.complete</text>
+    <text x="117" y="138" text-anchor="middle" font-size="19" fill="#675116">the method's name</text>
+    <line x1="224" y1="116" x2="256" y2="116" stroke="#261F1D" stroke-width="2.5" marker-end="url(#wrapArrow)"/>
+
+    <rect x="260" y="52" width="608" height="226" rx="12" fill="#DEEAF4" stroke="#2274B5" stroke-width="2.5"/>
+    <text x="280" y="88" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="21" font-weight="700" fill="#261F1D">wrapper(self)</text>
+    <text x="280" y="126" font-size="20" fill="#261F1D">1. Status is not 'accepted'? Print why and return.</text>
+    <text x="306" y="154" font-size="20" fill="#1E659D">The original method never runs.</text>
+    <text x="280" y="192" font-size="20" fill="#261F1D">2. Otherwise, <tspan font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700">return method(self)</tspan></text>
+    <rect x="280" y="212" width="270" height="48" rx="8" fill="#FFFFFF" stroke="#2274B5" stroke-width="2"/>
+    <text x="296" y="243" font-size="20" fill="#1E659D">closes over: <tspan font-family="Roboto Mono, Consolas, Monaco, monospace" font-weight="700" fill="#261F1D">method</tspan></text>
+
+    <line x1="415" y1="262" x2="415" y2="322" stroke="#261F1D" stroke-width="2.5" marker-end="url(#wrapArrow)"/>
+
+    <rect x="280" y="326" width="420" height="90" rx="10" fill="#A6C2B4" stroke="#264326" stroke-width="2.5"/>
+    <text x="300" y="360" font-size="20" font-weight="700" fill="#204D3C">the original complete()</text>
+    <text x="300" y="394" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="20" fill="#261F1D">self._status = 'completed'</text>
+
+    <rect x="12" y="316" width="240" height="100" rx="10" fill="#E4E7EB" stroke="#B3BBB0" stroke-width="2" stroke-dasharray="6 5"/>
+    <text x="132" y="350" text-anchor="middle" font-family="Roboto Mono, Consolas, Monaco, monospace" font-size="19" font-weight="700" fill="#261F1D">requires_accepted</text>
+    <text x="132" y="378" text-anchor="middle" font-size="20" fill="#261F1D">has already</text>
+    <text x="132" y="402" text-anchor="middle" font-size="20" fill="#261F1D">returned</text>
+  </g>
+</svg>
+
+<p>When Python reaches <code>@requires_accepted</code> above <code>def complete</code>, it calls <code>requires_accepted(complete)</code> once. Inside that call, <code>method</code> refers to the original <code>complete</code>. <code>requires_accepted</code> defines <code>wrapper</code>, returns it, and finishes, and the class stores <code>wrapper</code> under the name <code>complete</code>. Later, <code>jordan.complete()</code> calls <code>wrapper(jordan)</code>.</p>
+
+<div class="mlrk-card">
+<p><strong><code>requires_accepted</code> returned long before <code>jordan.complete()</code> is called.</strong></p>
+<p><strong>Which variable does <code>wrapper</code> close over, and why can <code>wrapper</code> still reach it?</strong></p>
+<div id="q-closure">
+  <button type="button" class="mlrk-choice" data-a="method"><code>method</code>. <code>wrapper</code> uses it, so <code>wrapper</code> is a closure and keeps it after <code>requires_accepted</code> returns.</button>
+  <button type="button" class="mlrk-choice" data-a="rerun"><code>method</code>. Python calls <code>requires_accepted</code> again every time <code>complete()</code> is called, which sets <code>method</code> again.</button>
+  <button type="button" class="mlrk-choice" data-a="self"><code>self</code>. Python stores the ride inside <code>wrapper</code> when the class is defined.</button>
+  <button type="button" class="mlrk-choice" data-a="name"><code>complete</code>. <code>wrapper</code> looks the method up on the class by its name each time.</button>
+</div>
+<div id="q-closurefb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+
+<h3>Your turn: <code>@requires_requested</code></h3>
+<p><code>accept()</code> still writes its guard out by hand. A decorator called <code>requires_requested</code> can refuse a call unless the ride is still requested, so that <code>accept()</code> holds only the line that changes the status.</p>
+<div class="mlrk-card">
+<p><strong>Fill in the three blanks.</strong> When the status is wrong, the method's body must never run. When the status is right, the wrapper must run the method and hand back its result.</p>
+<div class="mlrk-code"><pre>def requires_requested(method):
+    def wrapper(self):
+        if self.status != ____1____:
+            print(f'Ride must be requested to use {method.__name__}.')
+            ____2____
+        ____3____
+    return wrapper</pre></div>
+<label class="mlrk-blanklabel" for="rq1-input">Blank 1</label>
+<div class="mlrk-fillblank"><input type="text" id="rq1-input" autocomplete="off" spellcheck="false" placeholder="Click here to type blank 1"></div>
+<label class="mlrk-blanklabel" for="rq2-input">Blank 2</label>
+<div class="mlrk-fillblank"><input type="text" id="rq2-input" autocomplete="off" spellcheck="false" placeholder="Click here to type blank 2"></div>
+<label class="mlrk-blanklabel" for="rq3-input">Blank 3</label>
+<div class="mlrk-fillblank"><input type="text" id="rq3-input" autocomplete="off" spellcheck="false" placeholder="Click here to type blank 3"></div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="rq-check">Check all three</button></div>
+<div id="rq-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<details class="mlrk-hint"><summary>Need a hint?</summary>
+<p><code>requires_requested</code> is <code>requires_accepted</code> with one string changed. Blank 2 is the refusal: one word that leaves the wrapper before it reaches <code>method</code>. Blank 3 is the allowed path, and it must keep the method's return value.</p>
+</details>
+<p>With the decorator on <code>accept()</code>, the method body shrinks to one line, and a second <code>accept()</code> is refused:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">accept(), decorated</div><pre>class Ride:
+    # everything except accept() is unchanged
+
+    @requires_requested
+    def accept(self):
+        self._status = 'accepted'
+
+
+sam = Ride(5522, 'Sam Okafor')
+sam.accept()
+sam.accept()
+print(sam.status)</pre></div>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Ride must be requested to use accept.
+accepted</pre></div>
+</section>
+
+<section class="mlrk-section">
+<h2>6. Testing a status guard</h2>
+<p>A guard that stops working crashes nothing. If someone deleted <code>@requires_accepted</code> from <code>complete()</code>, a ride that no driver accepted could be marked completed, and nothing would print an error. A test catches that before a rider does.</p>
+<p>The decorators and the <code>Ride</code> class go in <code>src/ride.py</code>, and the tests go in <code>tests/test_ride.py</code>. <code>pytest.ini</code> holds two settings: <code>pythonpath = src</code> lets the test file import from <code>src</code>, and <code>testpaths = tests</code> tells pytest where the tests are.</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">The project</div><pre>ride-guards/
+├── .venv/
+├── pytest.ini
+├── src/
+│   └── ride.py
+└── tests/
+    └── test_ride.py</pre></div>
+<p>One test covers each side of the rule:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">tests/test_ride.py</div><pre>from ride import Ride
+
+
+def test_completing_before_accepting_is_refused():
+    jordan = Ride(5521, 'Jordan Reyes')
+
+    jordan.complete()                       # called from the wrong status
+
+    assert jordan.status == 'requested'     # the refusal changed nothing
+
+
+def test_completing_after_accepting_is_allowed():
+    jordan = Ride(5521, 'Jordan Reyes')
+    jordan.accept()
+
+    jordan.complete()                       # called from the right status
+
+    assert jordan.status == 'completed'     # the guard let the call through</pre></div>
+<p>With the virtual environment turned on, run <code>pytest</code> from the <code>ride-guards</code> folder:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>collected 2 items
+
+tests/test_ride.py ..                                [100%]
+
+==================== 2 passed in 0.02s =====================</pre></div>
+<p>The first test calls the guarded method from the wrong status and asserts that the status did not change. The second calls it from the right status and asserts that the status did change, so the tests also catch a guard that refuses too much.</p>
+
+<div class="mlrk-card">
+<p><strong>Someone deletes the <code>@requires_accepted</code> line from over <code>complete()</code> in <code>src/ride.py</code> and runs <code>pytest</code> again.</strong></p>
+<p><strong>Select every statement that is true.</strong></p>
+<div id="test-opts">
+  <label class="mlrk-selectall-option"><input type="checkbox" class="test-box" value="first"> <span><code>test_completing_before_accepting_is_refused</code> fails.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="test-box" value="second"> <span><code>test_completing_after_accepting_is_allowed</code> still passes.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="test-box" value="completed"> <span>In the failing test, Jordan's status ends up as <code>'completed'</code>.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="test-box" value="crash"> <span>Python raises an error when <code>complete()</code> runs on a requested ride.</span></label>
+  <label class="mlrk-selectall-option"><input type="checkbox" class="test-box" value="both"> <span>Both tests fail.</span></label>
+</div>
+<div class="mlrk-actions"><button type="button" class="mlrk-btn" id="test-submit">Check my answers</button></div>
+<div id="test-fb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+<p>Here is the real run with the decorator deleted:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">Output — without @requires_accepted</div><pre>collected 2 items
+
+tests/test_ride.py F.                                [100%]
+
+========================= FAILURES =========================
+_______ test_completing_before_accepting_is_refused ________
+
+    def test_completing_before_accepting_is_refused():
+        jordan = Ride(5521, 'Jordan Reyes')
+
+        jordan.complete()
+
+&gt;       assert jordan.status == 'requested'
+E       AssertionError: assert 'completed' == 'requested'
+E
+E         - requested
+E         + completed
+
+tests/test_ride.py:9: AssertionError
+================= short test summary info ==================
+FAILED tests/test_ride.py::test_completing_before_accepting_is_refused
+=============== 1 failed, 1 passed in 0.03s ================</pre></div>
+<p>Without the decorator, nothing wraps <code>complete()</code>, so its body runs from any status. In the comparison lines, <code>-</code> marks what the test expected and <code>+</code> marks what the code produced. Put the decorator back and both tests pass again.</p>
+</section>
+
+<section class="mlrk-section">
+<h2>7. Reading a decorator factory</h2>
+<p><code>requires_requested</code> and <code>requires_accepted</code> are identical except for the status each one requires. A third status would need a third copy. A <strong>decorator factory</strong> takes the status as an argument and builds the decorator from it:</p>
+<div class="mlrk-code"><div class="mlrk-outlabel">requires_status</div><pre>def requires_status(status):        # the factory: takes the required status
+    def decorator(method):          # the decorator the factory returns
+        def wrapper(self):          # closes over both status and method
+            if self.status != status:
+                print(f'Ride must be {status} to use {method.__name__}.')
+                return
+            return method(self)
+        return wrapper
+    return decorator
+
+
+class Ride:
+    # __init__ and the status property are unchanged
+
+    @requires_status('requested')   # calls the factory, then decorates
+    def accept(self):
+        self._status = 'accepted'
+
+    @requires_status('accepted')
+    def complete(self):
+        self._status = 'completed'</pre></div>
+<p>Python applies <code>@requires_status('accepted')</code> in two steps:</p>
+<ol class="mlrk-steplist">
+  <li>Python calls <code>requires_status('accepted')</code>. That call defines <code>decorator</code>, which closes over <code>status</code>, and returns it.</li>
+  <li>Python calls that returned decorator with the original <code>complete</code>. The decorator defines <code>wrapper</code>, which closes over <code>method</code>, and returns it. The class stores <code>wrapper</code> under the name <code>complete</code>.</li>
+</ol>
+<p>So the innermost wrapper closes over two variables: <code>status</code> from the factory and <code>method</code> from the decorator. You will read decorator factories more often than you write them. Flask, a Python tool for building websites, defines each page of a site with one: <code>@app.route("/")</code> calls <code>app.route("/")</code> first, then applies the decorator it returns to the page's function.</p>
+
+<div class="mlrk-card">
+<p><strong>This line calls the factory on its own, with no method to decorate.</strong></p>
+<div class="mlrk-code"><pre>print(requires_status('accepted'))</pre></div>
+<p><strong>What does it print?</strong> (The <code>0x...</code> part is a memory address that changes from run to run.)</p>
+<div id="q-factory">
+  <button type="button" class="mlrk-choice" data-a="decorator"><code>&lt;function requires_status.&lt;locals&gt;.decorator at 0x...&gt;</code></button>
+  <button type="button" class="mlrk-choice" data-a="wrapper"><code>&lt;function requires_status.&lt;locals&gt;.decorator.&lt;locals&gt;.wrapper at 0x...&gt;</code></button>
+  <button type="button" class="mlrk-choice" data-a="string"><code>accepted</code></button>
+  <button type="button" class="mlrk-choice" data-a="none"><code>None</code></button>
+</div>
+<div id="q-factoryfb" class="mlrk-feedback" tabindex="-1"></div>
+</div>
+</section>
+
+<section class="mlrk-section">
+<h2>8. Summary &amp; reflection</h2>
+<p>A status guard copied into every method is repeated code, and one forgotten copy charged Jordan a fee for a ride nobody accepted. A decorator takes a function, wraps it, and returns the wrapper. <code>@decorator</code> over a definition reassigns the name to the decorator's result. The wrapper is a closure, so it keeps the original function after the decorator has returned. <code>@requires_accepted</code> is a reusable refusal: its wrapper returns before the method runs, and a test proves it by calling the method from the wrong status and asserting that the status did not change.</p>
+<p>A teammate adds this test for the <code>accept()</code> guard:</p>
+<div class="mlrk-code"><pre>def test_accepting_twice_is_refused():
+    sam = Ride(5522, 'Sam Okafor')
+    sam.accept()
+
+    sam.accept()
+
+    assert sam.status == 'accepted'</pre></div>
+<label for="reflect"><strong>In 2-3 sentences:</strong> someone deletes <code>@requires_requested</code> from <code>accept()</code>, and this test still passes. Why does it still pass? What could the test check instead, so that it fails when the guard is missing?</label>
+<textarea id="reflect" class="mlrk-response" data-save></textarea>
+</section>
+
+<section class="mlrk-section">
+<h2>9. Go further (optional)</h2>
+<p>Want more practice or a different explanation of this? Two places to go next:</p>
+<ul>
+  <li><a href="https://pythontutor.com/python-compiler.html" target="_blank" rel="noopener">Python Tutor</a> — paste <code>requires_accepted</code> and the <code>Ride</code> class in and step through a call to <code>complete()</code>; it draws each function and each call as it happens, so you can watch the wrapper run in place of <code>complete()</code>.</li>
+  <li><a href="https://www.youtube.com/watch?v=FsAPt_9Bf3U" target="_blank" rel="noopener">Corey Schafer: Python Decorators (video, 30 minutes)</a> — builds a decorator up from closures step by step, then covers wrappers that take any arguments and <code>functools.wraps</code>, two topics this reading leaves out.</li>
+</ul>
+</section>
+
+<section class="mlrk-section">
+<div id="scorechip" class="mlrk-score-chip"></div>
+<div class="mlrk-export" style="margin-top:1rem">
+<div class="mlrk-actions">
+<button type="button" class="mlrk-btn mlrk-btn-primary" id="copy-btn">Copy Plain Text Answers</button>
+<button type="button" class="mlrk-btn" id="download-btn">Download as .txt</button>
+</div>
+<p id="copy-fb" class="mlrk-small" style="margin-top:.5rem"></p>
+</div>
+</section>
+
+</div></main>
+
+<footer class="mlrk-footer">This reading is the property of The Marcy Lab School and Angelica Spratley. Contact the owners before republishing, reusing, or monetizing this content elsewhere.</footer>
+
+<script src="../../assets/reading-kit.js"></script>
+<script>
+(function(){
+  const K = ReadingKit;
+  const READING_ID = "python-decorators";
+  const TITLE = "The Fee for a Ride Nobody Accepted — Decorators in Python";
+  K.init({readingId: READING_ID, title: TITLE, progressBarSelector: "#bar"});
+
+  K.flipCards(document, "act-flipcards");
+
+  // Strip all whitespace and unify quotes, so spacing never decides a grade.
+  function squash(s){ return s.trim().replace(/\s+/g,"").replace(/[‘’“”"]/g,"'"); }
+  const NOTE = '<div class="mlrk-attempt-note">One more try before the answer is revealed.</div>';
+
+  /* ---- section 3: keep the return value ---- */
+  const retFb = document.getElementById("ret-fb");
+  K.Scoring.register("act-return-fix", 1, "quiz");
+  let retAttempts = 0, retDone = false;
+  const RET_ANSWER = "<pre>def announce(func):\n    def wrapper(name):\n        print('--- starting ---')\n        result = func(name)\n        print('--- finished ---')\n        return result\n    return wrapper</pre>" +
+    "Run with <code>pickup_text</code>, it prints:<pre>--- starting ---\n--- finished ---\nMaya, your driver is here!</pre>";
+  document.getElementById("ret-check").addEventListener("click", function(){
+    if(retDone) return;
+    retAttempts++;
+    const a = squash(document.getElementById("ret1-input").value);
+    const b = squash(document.getElementById("ret2-input").value);
+    const m1 = a.match(/^([A-Za-z_]\w*)=func\(name\)$/);
+    const m2 = b.match(/^return([A-Za-z_]\w*)$/);
+    let msg = null;
+    if(m1 && m2 && m1[1] === m2[1] && m1[1] !== "func"){
+      K.Scoring.award("act-return-fix", retAttempts===1?1:0.5);
+      retFb.className = "mlrk-feedback mlrk-show mlrk-good";
+      retFb.innerHTML = "<strong>Correct.</strong> <code>" + m1[1] + " = func(name)</code> stores what the wrapped function returned, and <code>return " + m1[1] + "</code> hands it back after the closing line prints. The value has to be stored first because <code>print('--- finished ---')</code> runs between the call and the return." + RET_ANSWER;
+      retDone = true;
+    } else {
+      if(/^return.*func\(name\)$/.test(a)) msg = "<strong>Blank 1 returns too early.</strong> A <code>return</code> on that line leaves <code>wrapper</code> right away, so <code>--- finished ---</code> never prints. Store the value in a variable instead, and return it on the last line.";
+      else if(a === "func(name)") msg = "<strong>Blank 1 throws the value away.</strong> <code>func(name)</code> on its own line is exactly the bug: the call happens and its result is dropped. Assign it to a variable so it is still there after the closing line prints.";
+      else if(/^return.*func\(name\)$/.test(b)) msg = "<strong>Blank 2 calls the wrapped function a second time.</strong> <code>return func(name)</code> runs <code>pickup_text</code> again after the closing line. Hand back the variable you stored in blank 1 instead.";
+      else if(m1 && m2 && m1[1] !== m2[1]) msg = "<strong>The two names do not match.</strong> Blank 1 stores the value in <code>" + m1[1] + "</code>, but blank 2 returns <code>" + m2[1] + "</code>, which does not exist inside <code>wrapper</code> and raises a <code>NameError</code>.";
+      else if(m1 && !m2) msg = "<strong>Blank 1 is right. Blank 2 is not yet.</strong> The last line of <code>wrapper</code> has to hand back the variable you just stored, using <code>return</code>.";
+      else if(!m1 && m2) msg = "<strong>Blank 2 is right. Blank 1 is not yet.</strong> Blank 1 has to call <code>func(name)</code> and store the result in the variable that blank 2 returns.";
+      else msg = "<strong>Not yet.</strong> Blank 1 calls the wrapped function and stores its result in a variable. Blank 2 returns that variable.";
+      if(retAttempts >= 2){
+        K.Scoring.award("act-return-fix", 0);
+        retFb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        retFb.innerHTML = msg + " <strong>Here's the answer:</strong> blank 1 is <code>result = func(name)</code> and blank 2 is <code>return result</code>." + RET_ANSWER;
+        retDone = true;
+      } else {
+        retFb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        retFb.innerHTML = msg + NOTE;
+      }
+    }
+    retFb.setAttribute("tabindex","-1"); retFb.focus();
+  });
+
+  /* ---- section 4: print order with @ ---- */
+  K.orderSteps("#at-order", {
+    id: "act-at-order",
+    correctOrder: ["decorating","ready","starting","hi","finished"],
+    feedbackSelector: "#at-fb",
+    checkSelector: "#at-check"
+  });
+
+  /* ---- section 5: which variable the wrapper closes over ---- */
+  K.quiz({
+    id: "act-closure",
+    buttonSelector: "#q-closure .mlrk-choice",
+    feedbackSelector: "#q-closurefb",
+    correct: "method",
+    answerLabel: "method, kept by the closure",
+    feedback: {
+      method: "When Python reaches @requires_accepted, it calls requires_accepted(complete), so method refers to the original complete. requires_accepted defines wrapper, returns it, and finishes. wrapper refers to method, so wrapper is a closure and keeps method after requires_accepted has returned. When jordan.complete() runs, Python calls wrapper(jordan), and if the status is 'accepted', wrapper calls method(self), the original complete.",
+      rerun: "The variable is right, the reason is not. Python runs a decorator once, when it reaches the definition, not on every call. That is why decorating greet printed only once. requires_accepted ran once and returned. wrapper still reaches method because wrapper is a closure: it uses method, so it keeps method after requires_accepted has returned.",
+      self: "self is wrapper's own parameter, not a variable from the function around it. Python passes a ride in fresh on every call: jordan.complete() calls wrapper(jordan), and sam.complete() calls wrapper(sam). A closure keeps a variable from the enclosing function, and the variable from requires_accepted that wrapper uses is method.",
+      name: "After decoration, the name complete refers to wrapper itself. If wrapper looked up complete by name, it would find itself, not the original method. wrapper reaches the original through method, the parameter of requires_accepted that it closes over."
+    }
+  });
+
+  /* ---- section 5: write requires_requested ---- */
+  const rqFb = document.getElementById("rq-fb");
+  K.Scoring.register("act-requires-requested", 1, "quiz");
+  let rqAttempts = 0, rqDone = false;
+  const RQ_ANSWER = "<pre>def requires_requested(method):\n    def wrapper(self):\n        if self.status != 'requested':\n            print(f'Ride must be requested to use {method.__name__}.')\n            return\n        return method(self)\n    return wrapper</pre>";
+  document.getElementById("rq-check").addEventListener("click", function(){
+    if(rqDone) return;
+    rqAttempts++;
+    const a = squash(document.getElementById("rq1-input").value);
+    const b = squash(document.getElementById("rq2-input").value);
+    const c = squash(document.getElementById("rq3-input").value);
+    const ok1 = a === "'requested'", ok2 = b === "return" || b === "returnNone", ok3 = c === "returnmethod(self)";
+    if(ok1 && ok2 && ok3){
+      K.Scoring.award("act-requires-requested", rqAttempts===1?1:0.5);
+      rqFb.className = "mlrk-feedback mlrk-show mlrk-good";
+      rqFb.innerHTML = "<strong>Correct.</strong> <code>'requested'</code> is the one status <code>accept()</code> may run from. The bare <code>return</code> leaves <code>wrapper</code> before it reaches <code>method</code>, so the method's body never runs. <code>return method(self)</code> runs the original <code>accept</code> and hands back its result. <code>method.__name__</code> is <code>'accept'</code> here, so the message names the refused method without the decorator mentioning accepting." + RQ_ANSWER;
+      rqDone = true;
+    } else {
+      let msg;
+      if(!ok1){
+        if(a === "requested") msg = "<strong>Blank 1 needs quotes.</strong> Without them, <code>requested</code> is read as a variable name, and no variable has that name, so Python raises a <code>NameError</code>. The status is the string <code>'requested'</code>.";
+        else if(a === "'accepted'") msg = "<strong>Blank 1 is the status for a different decorator.</strong> <code>'accepted'</code> belongs to <code>requires_accepted</code>. This decorator refuses unless the ride is still <code>'requested'</code>.";
+        else msg = "<strong>Blank 1 is not right yet.</strong> It is the one status <code>accept()</code> may run from, written as a string.";
+      } else if(!ok2){
+        if(/method\(self\)/.test(b)) msg = "<strong>Blank 2 runs the method anyway.</strong> This line is inside the refusal branch, where the status is wrong. Calling <code>method(self)</code> here is the bug the decorator exists to stop. The refusal only needs to leave the wrapper.";
+        else msg = "<strong>Blank 2 is not right yet.</strong> After printing why, the wrapper has to stop before it reaches the last line. One keyword does that.";
+      } else {
+        if(c === "method(self)") msg = "<strong>Blank 3 drops the return value.</strong> <code>method(self)</code> runs the method, but <code>wrapper</code> then returns <code>None</code>, the same bug <code>announce</code> had with <code>pickup_text</code>. Put <code>return</code> in front.";
+        else if(c === "returnmethod()" || c === "returnmethod") msg = "<strong>Blank 3 is missing the ride.</strong> <code>method</code> is the original function, not a bound method, so it needs the ride passed in as its <code>self</code>: <code>method(self)</code>.";
+        else if(/accept/.test(c)) msg = "<strong>Blank 3 calls the wrong name.</strong> Inside <code>wrapper</code>, the original method goes by <code>method</code>. The name <code>accept</code> on the class now refers to the wrapper itself.";
+        else msg = "<strong>Blank 3 is not right yet.</strong> It runs the original method on the ride and hands back its result.";
+      }
+      if(rqAttempts >= 2){
+        K.Scoring.award("act-requires-requested", 0);
+        rqFb.className = "mlrk-feedback mlrk-show mlrk-reveal";
+        rqFb.innerHTML = msg + " <strong>Here's the answer:</strong> <code>'requested'</code>, <code>return</code>, and <code>return method(self)</code>." + RQ_ANSWER;
+        rqDone = true;
+      } else {
+        rqFb.className = "mlrk-feedback mlrk-show mlrk-bad";
+        rqFb.innerHTML = msg + NOTE;
+      }
+    }
+    rqFb.setAttribute("tabindex","-1"); rqFb.focus();
+  });
+
+  /* ---- section 6: what pytest reports without the guard ---- */
+  K.selectAll({
+    id: "act-test-guard",
+    boxSelector: ".test-box",
+    submitSelector: "#test-submit",
+    feedbackSelector: "#test-fb",
+    options: [
+      {value:"first", label:"test_completing_before_accepting_is_refused fails.", correct:true,
+        hint:"With no decorator, what does complete() do to a requested ride, and what does this test assert?",
+        explain:"<code>complete()</code> now runs its body from any status, so the status becomes <code>'completed'</code> and the assert for <code>'requested'</code> fails."},
+      {value:"second", label:"test_completing_after_accepting_is_allowed still passes.", correct:true,
+        hint:"This test accepts the ride first. Did completing an accepted ride ever depend on the decorator?",
+        explain:"Completing after accepting was always allowed, so this test passes with or without the guard."},
+      {value:"completed", label:"In the failing test, Jordan's status ends up as 'completed'.", correct:true,
+        hint:"Nothing wraps complete() any more. What does its one line set the status to?",
+        explain:"The body <code>self._status = 'completed'</code> runs, and pytest reports <code>assert 'completed' == 'requested'</code>."},
+      {value:"crash", label:"Python raises an error when complete() runs on a requested ride.", correct:false,
+        hint:"Does anything in complete() raise an error, or does it just assign a status?",
+        explain:"Nothing crashes. A missing guard lets the wrong change through quietly, which is why the test is needed."},
+      {value:"both", label:"Both tests fail.", correct:false,
+        hint:"Look at the second test's setup line before it calls complete().",
+        explain:"Only the wrong-status test fails. The right-status test never needed the guard."}
+    ]
+  });
+
+  /* ---- section 7: what the factory returns ---- */
+  K.quiz({
+    id: "act-factory",
+    buttonSelector: "#q-factory .mlrk-choice",
+    feedbackSelector: "#q-factoryfb",
+    correct: "decorator",
+    answerLabel: "<function requires_status.<locals>.decorator at 0x...>",
+    feedback: {
+      decorator: "Calling the factory is step 1 only: requires_status('accepted') defines decorator and returns it, without wrapping anything. The real run printed <function requires_status.<locals>.decorator at 0x102603740>. Step 2, wrapping a method, happens only when that decorator is called with a method, which is what the @ line does with the method defined under it.",
+      wrapper: "wrapper does not exist yet. It is defined inside decorator, and decorator has not been called, because no method was handed to it. requires_status('accepted') stops after step 1 and returns decorator.",
+      string: "requires_status returns decorator, not its argument. The string 'accepted' is kept inside decorator as the variable status, which decorator closes over, but nothing prints it.",
+      none: "requires_status ends with return decorator, so the call hands back a function, not None. If it returned None, the @ line would try to call None with the method and crash."
+    }
+  });
+
+  K.freeResponse({id:"act-reflect", selector:"#reflect", minWords:10});
+
+  K.Scoring.onChange(function(){ K.Scoring.renderChip("#scorechip"); });
+  K.Scoring.renderChip("#scorechip");
+
+  K.downloadPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#download-btn"});
+
+  K.copyPlainText({readingId:READING_ID, title:TITLE, buttonSelector:"#copy-btn", onDone:function(ok){
+    document.getElementById("copy-fb").textContent = ok
+      ? "Copied! Paste it anywhere you're keeping your notes."
+      : "Couldn't copy automatically — select the page text and copy manually.";
+  }});
+})();
+</script>
+</body></html>
