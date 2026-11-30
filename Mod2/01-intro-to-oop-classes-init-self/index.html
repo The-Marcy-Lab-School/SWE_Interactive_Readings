@@ -84,7 +84,7 @@ print(type(['Pier 4', 'City Hall']))</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>&lt;class 'str'&gt;
 &lt;class 'int'&gt;
 &lt;class 'list'&gt;</pre></div>
-<p>The word <code>class</code> in that output means exactly what it says. A <strong>class</strong> is a blueprint for making values of one kind, and every value made from it is an <strong>instance</strong> of that class. <code>'Pier 4'</code> is an instance of the <code>str</code> class, and <code>12</code> is an instance of <code>int</code>.</p>
+<p>A <strong>class</strong> is a blueprint for making values of one kind, and every value made from it is an <strong>instance</strong> of that class. The output shows that <code>'Pier 4'</code> is an instance of the <code>str</code> class, and <code>12</code> is an instance of <code>int</code>.</p>
 <p>A class can be called, like a function, and calling it makes a new instance. You have done this every time you turned a number into a string:</p>
 <div class="mlrk-code"><pre>dock_count = str(12)
 print(dock_count)
@@ -99,7 +99,7 @@ print(type(dock_count))</pre></div>
 print('upper' in dir(12))</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>True
 False</pre></div>
-<p>The full list from <code>dir('Pier 4')</code> starts with names wrapped in double underscores, like <code>'__add__'</code> and <code>'__init__'</code>. These are <strong>dunder methods</strong>, short for "double underscore." Python calls them for you when you use certain operators: writing <code>'Pier' + ' 4'</code> makes Python call <code>__add__</code>. The names at the end of the list, such as <code>'title'</code> and <code>'upper'</code>, are the methods you call yourself.</p>
+<p>The full list from <code>dir('Pier 4')</code> starts with names wrapped in double underscores, like <code>'__add__'</code> and <code>'__init__'</code>. These are <strong>dunder methods</strong>, short for "double underscore." Python calls them for you at the right moment: writing <code>'Pier' + ' 4'</code> makes Python call <code>__add__</code>. When you create an instance of a class you wrote, Python calls that class's <code>__init__</code>. The names at the end of the list, such as <code>'title'</code> and <code>'upper'</code>, are the methods you call yourself.</p>
 <p>Asking a value about itself while the program runs, the way <code>type()</code> and <code>dir()</code> do, is called <strong>introspection</strong>.</p>
 
 <h3>Instances find their methods in their class</h3>
@@ -184,7 +184,7 @@ print(pier.bikes_docked)</pre></div>
 0</pre></div>
 <p>When Python runs <code>Station('Pier 4', capacity=3)</code>, it first creates a new, empty <code>Station</code> instance. Then it calls <code>__init__</code>, passing the new instance in as <code>self</code>, followed by your two arguments. <code>self.name = name</code> stores the parameter <code>name</code> as an attribute on the instance. <code>self.bikes_docked = 0</code> sets a starting value that does not come from an argument, because a new station opens empty. Finally, Python hands back the finished instance, and <code>pier</code> refers to it.</p>
 <ul>
-<li><code>capacity=3</code> is a keyword argument. A bare <code>3</code> would not say what it means, and the label does.</li>
+<li><code>capacity=3</code> is a keyword argument. In <code>Station('Pier 4', 3)</code>, a reader would have to open <code>__init__</code> to learn that <code>3</code> is the capacity. The label <code>capacity=</code> says so in the call itself.</li>
 <li><code>__init__</code> is a dunder method. You never call it yourself, and it never uses <code>return</code>. Its job is to fill in the instance Python already made.</li>
 <li>In <code>self.name = name</code>, the two <code>name</code>s are different things. <code>self.name</code> is an attribute, and it lasts as long as the instance does. <code>name</code> is a parameter, and it disappears when <code>__init__</code> finishes.</li>
 </ul>
@@ -438,7 +438,7 @@ return_bike(pier)
 return_bike(pier)
 return_bike(pier)</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>Pier 4 is full.</pre></div>
-<p>The rule "never accept a bike when every dock is full" is written in <code>return_bike()</code>. But nothing connects the dictionary to that function, so any line anywhere in the program can change the record directly:</p>
+<p>The rule "never accept a bike when every dock is full" is written in <code>return_bike()</code>. But a dictionary lets any line anywhere in the program change the record directly, without calling that function:</p>
 <div class="mlrk-code"><pre>pier['bikes_docked'] += 1
 print(spots_left(pier))</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>-1</pre></div>
@@ -458,11 +458,11 @@ pier.return_bike()</pre></div>
 print([name for name in dir(pier) if not name.startswith('__')])</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>['bikes_docked', 'can_return', 'capacity', 'name', 'return_bike', 'spots_left']</pre></div>
 <p>Those six names are everything the class gave the station: three attributes and three methods.</p>
-<p>So far, this is an agreement rather than a lock. <code>pier.bikes_docked = 99</code> still works on the class version and goes around the rule. You will learn how a class can refuse a change like that.</p>
+<p>The class does not stop direct changes yet. <code>pier.bikes_docked = 99</code> still works on the class version, skips <code>return_bike()</code>, and puts 99 bikes in a 3-dock station. A later lesson shows how a class can refuse a change like that.</p>
 
 <h3>The interface</h3>
 <p>An object's <strong>interface</strong> is the set of attributes and methods the rest of the program uses to work with it. For <code>Station</code>, the interface is <code>name</code>, <code>capacity</code>, <code>bikes_docked</code>, <code>spots_left()</code>, <code>return_bike()</code>, and <code>can_return()</code>.</p>
-<p>The interface also decides how each piece of data is allowed to change. Other code can read <code>bikes_docked</code> at any time, but the only way the interface offers to change it is <code>return_bike()</code>, which adds one bike and refuses when the station is full. So the bike count can only go up one at a time and never past <code>capacity</code>, and a programmer can know that from the class alone, without searching the whole program.</p>
+<p>The interface also decides how each piece of data is allowed to change. Other code can read <code>bikes_docked</code> at any time, but the only way the interface offers to change it is <code>return_bike()</code>, which adds one bike and refuses when the station is full. Because every change to the count goes through that one method, the bike count can only go up one at a time and never past <code>capacity</code>. A programmer can know that from the class alone, without searching the whole program for lines that touch <code>bikes_docked</code>.</p>
 <p>Thinking in terms of an interface tells you two things about a class:</p>
 <ol>
 <li>Code that uses the class only needs the interface, so it can ignore how the class works inside.</li>
@@ -560,7 +560,7 @@ print(PLAN_PRICES['day pass'])</pre></div>
     correct: "cls",
     answerLabel: "str.title('pier 4')",
     feedback: {
-      cls: "title() lives in the str class, and 'pier 4' is an instance of str. Python finds title in str and passes the string in as the first argument, so 'pier 4'.title() runs as str.title('pier 4'). Both print Pier 4.",
+      cls: "title() lives in the str class, and 'pier 4' is an instance of str. Python finds title in str and passes the string in as the first argument, so 'pier 4'.title() runs as str.title('pier 4'). Both return 'Pier 4'.",
       bare: "title is not a standalone function. It lives inside the str class, so a bare title('pier 4') raises NameError: name 'title' is not defined. The long form has to name the class first: str.title('pier 4').",
       twice: "The dot already passes 'pier 4' in as the first argument, so this hands the string over a second time. title() takes no arguments of its own, and Python raises TypeError: str.title() takes no arguments (1 given).",
       make: "Calling the str class with a string makes a string instance, the same 'pier 4' you started with. It never calls title(), so nothing gets capitalized. The long form names the method too: str.title('pier 4')."
@@ -583,8 +583,8 @@ print(PLAN_PRICES['day pass'])</pre></div>
     correct: "own",
     answerLabel: "1 then 30, because self is pier in the first call and park in the second",
     feedback: {
-      own: "In pier.spots_left(), Python passes pier in as self, so self.capacity is 3 and self.bikes_docked is 2, and 3 - 2 is 1. In park.spots_left(), self is park, whose capacity is 30 and whose bike count was never changed, so the answer is 30. There is one spots_left method, and self decides whose data it reads.",
-      shared: "Each instance holds separate data. __init__ ran once for pier and once for park, and each run stored its own bikes_docked on its own self. Both return_bike() calls were made on pier, so only pier's count went up. The park station still has 30 docks open.",
+      own: "<ul><li>In pier.spots_left(), Python passes pier in as self, so self.capacity is 3 and self.bikes_docked is 2, and 3 - 2 is 1.</li><li>In park.spots_left(), self is park. Its capacity is 30 and its bike count was never changed, so the answer is 30.</li></ul>There is one spots_left method, and self decides whose data it reads.",
+      shared: "Each instance holds separate data.<ul><li>__init__ ran once for pier and once for park, so each station got its own bikes_docked on its own self.</li><li>Both return_bike() calls were made on pier, so only pier's count went up.</li><li>Nothing touched park's count, so the park station still has 30 docks open.</li></ul>",
       latest: "self is not the newest instance. It is the instance before the dot in that particular call. In pier.spots_left(), self is pier, which has 2 bikes in 3 docks, so the first line prints 1.",
       class: "self is an instance, never the class. Python finds the method in the Station class, but it passes in the instance before the dot. Both return_bike() calls set self.bikes_docked on pier, so pier has 2 bikes and 1 dock left."
     }
@@ -683,7 +683,7 @@ print(PLAN_PRICES['day pass'])</pre></div>
     if(!problems.length){
       K.Scoring.award("act-ebike-class", ebAttempts === 1 ? 1 : 0.5);
       fb.className = "mlrk-feedback mlrk-show mlrk-good";
-      fb.innerHTML = "<strong>Correct.</strong> <code>__init__</code> stores all three arguments on <code>self</code>, so every <code>EBike</code> has the same three attributes. <code>miles_left()</code> reads two of them through <code>self</code>, so <code>bike.miles_left()</code> runs as <code>EBike.miles_left(bike)</code> and returns <code>32.0</code> for this bike and a different answer for a bike with a different battery.";
+      fb.innerHTML = "<strong>Correct.</strong> <code>__init__</code> stores all three arguments on <code>self</code>, so every <code>EBike</code> has the same three attributes. <code>bike.miles_left()</code> runs as <code>EBike.miles_left(bike)</code>, so <code>self</code> is <code>bike</code>, and <code>miles_left()</code> reads that bike's battery and range to return <code>32.0</code>. A bike with a different battery gets a different answer from the same method.";
       ebDone = true;
     } else if(ebAttempts >= 2){
       K.Scoring.award("act-ebike-class", 0);

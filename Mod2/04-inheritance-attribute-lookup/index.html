@@ -172,7 +172,7 @@ print(box.shipping_cost())</pre></div>
 4
 6</pre></div>
 <p><strong><code>super()</code></strong> reaches the superclass from inside a subclass. <code>super().__init__(recipient, weight_kg, base_rate)</code> runs <code>Parcel</code>'s <code>__init__</code> on the new instance. That one line runs the weight check and stores the three shared attributes. Then <code>self.padding_fee = padding_fee</code> stores the one thing only a fragile parcel has.</p>
-<p>The last line of output is a problem, though. The cost is <code>6</code>, with no padding fee. <code>FragileParcel</code> has no <code>shipping_cost()</code> of its own, so <code>box</code> uses the one it receives from <code>Parcel</code>, which only multiplies rate by weight. Section 4 fixes that.</p>
+<p>The last line of output is a problem, though. The cost is <code>6</code>, with no padding fee, so every fragile parcel would be undercharged by its padding fee. <code>FragileParcel</code> has no <code>shipping_cost()</code> of its own, so <code>box</code> uses the one it receives from <code>Parcel</code>, which only multiplies rate by weight. Section 4 fixes that.</p>
 
 <div class="mlrk-card">
 <p><strong>Hopwell is adding refrigerated parcels.</strong> A <code>ColdParcel</code> takes a fourth argument, <code>ice_packs</code>, and stores it. Everything else comes from <code>Parcel</code>.</p>
@@ -287,7 +287,7 @@ print(rush.shipping_cost())     # 18</pre></div>
 </details>
 
 <h3>One test per kind of parcel</h3>
-<p>Each subclass can break its own override without touching the others. A test of <code>Parcel.shipping_cost()</code> still passes when <code>FragileParcel</code> stops adding its fee. So write one test per subclass, each making the same call with the same rate and weight, so the expected results differ by exactly what each subclass adds:</p>
+<p>Each subclass can break its own override without touching the others. A test of <code>Parcel.shipping_cost()</code> still passes when <code>FragileParcel</code> stops adding its fee. So write one test per subclass. Each test makes the same call with the same rate and weight, so the expected results differ by exactly what each subclass adds:</p>
 <div class="mlrk-code"><div class="mlrk-outlabel">tests/test_parcels.py</div><pre>from parcels import Parcel, FragileParcel, ExpressParcel
 
 
@@ -349,7 +349,7 @@ print(rush.RUSH_FEE)</pre></div>
 <section class="mlrk-section">
 <h2>6. Where Python looks when you write <code>box.something</code></h2>
 <p>The names you can reach through <code>box</code> are stored in different places. <code>recipient</code> is stored on the instance. <code>shipping_cost()</code> is defined on both <code>FragileParcel</code> and <code>Parcel</code>. <code>__repr__()</code> is defined only on <code>Parcel</code>. Python needs a rule for where to look, and for which version runs when two classes define the same name.</p>
-<p>The rule is <strong>attribute lookup</strong>. When code reads <code>box.something</code>, Python searches the instance first, then its class, then the superclass, then <code>object</code>. It uses the first match it finds and stops searching. <code>obj.__dict__</code> shows what one place holds, so comparing them shows where each search stops:</p>
+<p>The rule is <strong>attribute lookup</strong>. When code reads <code>box.something</code>, Python searches the instance first, then its class, then the superclass, then <code>object</code>. It uses the first match it finds and stops searching. <code>obj.__dict__</code> shows what one place holds, so comparing the <code>__dict__</code> of each place shows where each search stops:</p>
 <div class="mlrk-code"><div class="mlrk-outlabel">Comparing each place's __dict__</div><pre>box = FragileParcel('Ana Ruiz', 2, base_rate=3, padding_fee=4)
 
 print(box.__dict__)
@@ -476,7 +476,7 @@ True</pre></div>
 </div>
 </div>
 <details class="mlrk-hint"><summary>Need a hint?</summary>
-<p>Every trace starts at the instance and moves down the numbered boxes one at a time. Stop at the first box that lists the name. <code>box</code> was made from <code>FragileParcel</code>, so only the numbered boxes are on its path.</p>
+<p>Every trace starts at the instance and moves down the numbered boxes one at a time. Stop at the first box that lists the name. <code>box</code> was made from <code>FragileParcel</code>, so its path runs through <code>FragileParcel</code>, its superclass <code>Parcel</code>, and <code>object</code>: the numbered boxes. The dashed <code>ExpressParcel</code> box is not on it.</p>
 </details>
 </section>
 
@@ -626,7 +626,7 @@ class Shipment:                   # a shipment has a customer and parcels
         if (/^super\(\)\.__init__\(.*ice_packs/.test(l))
           return "<code>Parcel.__init__</code> takes only the three shared values. <code>ice_packs</code> belongs to a cold parcel alone, so passing it up raises <code>TypeError: Parcel.__init__() takes 4 positional arguments but 5 were given</code>. Store it yourself on the other line.";
         if (/^Parcel\.__init__\(/.test(l))
-          return "Calling <code>Parcel.__init__</code> by name can work, but this reading's rule is <code>super().__init__(...)</code>, which reaches the superclass without naming it. Use <code>super()</code>.";
+          return "Calling <code>Parcel.__init__</code> by name can work, but it ties <code>ColdParcel</code> to the name <code>Parcel</code>: if the superclass is renamed or swapped, this line breaks. <code>super().__init__(...)</code> reaches the superclass without naming it. Use <code>super()</code>.";
         if (/^ice_packs=ice_packs$/.test(l))
           return "<code>ice_packs = ice_packs</code> makes a local variable that disappears when <code>__init__</code> ends. Nothing is stored on the instance, so <code>cheese.ice_packs</code> raises <code>AttributeError: 'ColdParcel' object has no attribute 'ice_packs'</code>. Store it on <code>self</code>.";
       }
@@ -663,7 +663,7 @@ class Shipment:                   # a shipment has a customer and parcels
     correct: "five",
     answerLabel: "5",
     feedback: {
-      five: "<code>days_to_delivr</code> is a new method with a different name, so it overrides nothing. <code>rush.days_to_deliver()</code> asks for <code>days_to_deliver</code>, which <code>ExpressParcel</code> no longer defines, so <code>rush</code> uses the one it receives from <code>Parcel</code>, and that one returns 5. An override has to use exactly the same name as the superclass's method. Python gives no warning, so the app would promise express customers 5 days and nobody would notice.",
+      five: "<ul><li><code>days_to_delivr</code> is a new method with a different name, so it overrides nothing.</li><li><code>rush.days_to_deliver()</code> asks for <code>days_to_deliver</code>, which <code>ExpressParcel</code> does not define.</li><li>So <code>rush</code> uses the one it receives from <code>Parcel</code>, which returns 5.</li></ul>An override has to use exactly the same name as the superclass's method. Python gives no warning, so the app would promise express customers 5 days and nobody would notice.",
       one: "That would be true if the override worked. It is spelled <code>days_to_delivr</code>, so Python treats it as a separate method that nobody calls. The call asks for <code>days_to_deliver</code>, and the only method with that exact name is <code>Parcel</code>'s, which returns 5.",
       err: "<code>ExpressParcel</code> does not define <code>days_to_deliver</code>, but it receives one from <code>Parcel</code>. Python only raises <code>AttributeError</code> when no place on the search path has the name, and <code>Parcel</code> has it. So the call quietly returns <code>Parcel</code>'s answer, 5."
     }
@@ -685,13 +685,13 @@ class Shipment:                   # a shipment has a customer and parcels
       }
       let why;
       if (v === "self.shipping_cost()")
-        why = "<code>self.shipping_cost()</code> starts attribute lookup at <code>cheese</code>, finds <code>ColdParcel.shipping_cost</code> first, and calls the very method it is inside. That call does the same, again and again, until Python stops with <code>RecursionError: maximum recursion depth exceeded</code>. <code>super()</code> is what skips past <code>ColdParcel</code> to the parent.";
+        why = "<ul><li><code>self.shipping_cost()</code> starts attribute lookup at <code>cheese</code> and finds <code>ColdParcel.shipping_cost</code> first, so it calls the very method it is inside.</li><li>That call reaches the same line and calls the method again, and again.</li><li>Python stops the loop with <code>RecursionError: maximum recursion depth exceeded</code>.</li></ul><code>super()</code> skips past <code>ColdParcel</code> and finds the parent's version.";
       else if (v === "super().shipping_cost")
         why = "Without parentheses, <code>super().shipping_cost</code> is the method itself, not the number it returns. Adding a number to a method raises <code>TypeError: unsupported operand type(s) for +: 'method' and 'int'</code>. Call it.";
       else if (v === "Parcel.shipping_cost()")
         why = "<code>Parcel.shipping_cost()</code> calls the method through the class with no instance, so it has nothing to use as <code>self</code>: <code>TypeError: Parcel.shipping_cost() missing 1 required positional argument: 'self'</code>. <code>super()</code> calls the parent's version on this instance.";
       else if (/^self\.base_rate\*self\.weight_kg$|^self\.weight_kg\*self\.base_rate$/.test(v))
-        why = "That returns 12 today, but it copies <code>Parcel</code>'s rule for the basic cost into <code>ColdParcel</code>. If Hopwell changes that rule, cold parcels keep the old one, the same kind of bug as the missing weight limit. Reach the parent's version instead of retyping it.";
+        why = "That line returns 12 today, but it copies <code>Parcel</code>'s rule for the basic cost into <code>ColdParcel</code>. If Hopwell changes that rule, cold parcels keep the old one, the same kind of bug as the missing weight limit. Reach the parent's version instead of retyping it.";
       else
         why = "The blank needs the basic cost, worked out by <code>Parcel</code>'s own <code>shipping_cost()</code>, called on this same instance from inside the subclass.";
       if (tries >= 2){
@@ -721,7 +721,7 @@ class Shipment:                   # a shipment has a customer and parcels
       t2: {
         name: "days_to_deliver",
         expected: ["box","FragileParcel","Parcel"],
-        right: "<code>box</code> holds only its four attributes, and <code>FragileParcel</code> defines only <code>__init__</code> and <code>shipping_cost</code>. The search reaches <code>Parcel</code>, which defines <code>days_to_deliver</code>, and stops there. The answer is 5.",
+        right: "<ul><li><code>box</code> holds only its four attributes, so the search moves on.</li><li><code>FragileParcel</code> defines only <code>__init__</code> and <code>shipping_cost</code>, so the search moves on again.</li><li><code>Parcel</code> defines <code>days_to_deliver</code>, so the search stops there.</li></ul>The call returns 5.",
         notAt: {
           box: "<code>box</code> holds only its four attributes, and <code>days_to_deliver</code> is a method, not something stored on the instance.",
           FragileParcel: "<code>FragileParcel</code> defines only <code>__init__</code> and <code>shipping_cost</code>. It does not override <code>days_to_deliver</code>."

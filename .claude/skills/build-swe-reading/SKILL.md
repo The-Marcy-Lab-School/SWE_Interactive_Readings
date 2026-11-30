@@ -220,6 +220,13 @@ plain English pull in opposite directions, plain English wins.** Rule 6 in
 particular is for sentences explaining what code does — in a sentence about a
 person it yields nonsense like "a wrong order hands a student a label."
 
+**Audit finished prose against `ben-style-rubric.md` next to this file
+(added 2026-11-30).** It combines the six rules above with Ben's rules for the
+docs repo (a reveal tracing 3+ steps gets one step per bullet, each with its
+own "so"/"because", and the general lesson after the list) and his voice as
+observed in the GitBook chapters (ask before telling, name the concrete cost
+in the scenario's own terms, parallel lists or a table for comparisons).
+
 **Read `prose-exemplars.md` next to this file before writing prose.** It holds
 real passages from shipped readings beside the rewrites Angelica asked for, and
 the standing rules they add up to: say the fact plainly rather than abstracting

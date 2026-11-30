@@ -222,8 +222,8 @@ TypeError: is_pet_friendly() missing 1 required positional argument: 'apt'</pre>
 <ul>
 <li>Python works out every argument before it calls a function. On the second line it runs <code>is_pet_friendly()</code> first, and <code>find</code> never starts.</li>
 <li><code>is_pet_friendly()</code> passes nothing for <code>apt</code>, so Python raises a <code>TypeError</code> that names the missing parameter. The <code>~~~^^</code> marks sit under that call, not under <code>find</code>.</li>
-<li>The fix is to remove the parentheses. A callback is passed by its bare name, and the higher-order function adds the parentheses, and the apartment, when it calls it.</li>
 </ul>
+<p>The fix is to remove the parentheses. A callback is passed by its bare name, and the higher-order function adds the parentheses, and the apartment, when it calls the callback.</p>
 
 <div class="mlrk-card">
 <p><strong>This time the call does pass an apartment, so no argument is missing.</strong> <code>park</code> is Park Pl 4C, which allows pets.</p>
@@ -252,7 +252,7 @@ print(nestly.find(lambda apt: apt.rent &lt; 2000 and apt.pets_ok))</pre></div>
 <li>A <code>lambda</code> holds exactly one expression and has no <code>return</code> keyword. Writing <code>lambda apt: return apt.beds &gt;= 2</code> is a <code>SyntaxError</code>.</li>
 <li><code>lambda apt: apt.beds &gt;= 2</code> does the same job as <code>has_two_beds</code>. The only difference is that the <code>lambda</code> has no name.</li>
 </ul>
-<p>Use a <code>lambda</code> for a short callback used in one place. Once a test needs a second line, or a name to explain what it means, use <code>def</code>. Python's style guide, PEP 8 (Python Enhancement Proposal 8), also says not to store a <code>lambda</code> in a variable, as in <code>is_big = lambda apt: ...</code>. A <code>def</code> does the same job and gives the function a name that shows up in error messages.</p>
+<p>Use a <code>lambda</code> for a short callback used in one place. Once a test needs a second line, or a name to explain what it means, use <code>def</code>. Python's style guide, PEP 8 (Python Enhancement Proposal 8), also says not to store a <code>lambda</code> in a variable, as in <code>is_big = lambda apt: ...</code>. A <code>def</code> does the same job, and its name shows up in error messages. A stored <code>lambda</code> shows up only as <code>&lt;lambda&gt;</code>, which does not tell you which test failed.</p>
 </section>
 
 <section class="mlrk-section">
@@ -344,7 +344,7 @@ print(nestly.find(in_neighborhood('Inwood')))</pre></div>
 <li>A function can be defined inside another function. The inner function, <code>matches</code>, is created each time <code>in_neighborhood</code> runs.</li>
 <li><code>return matches</code> has no parentheses, so it hands back the inner function without calling it. <code>print(in_harlem)</code> shows a function: the <code>matches</code> defined inside <code>in_neighborhood</code>.</li>
 <li>Building the test and running it happen at different times. <code>in_neighborhood('Harlem')</code> builds it, and <code>find</code> calls it later, once per apartment.</li>
-<li><code>in_neighborhood</code> is a higher-order function too, by the second condition: it returns a function.</li>
+<li><code>in_neighborhood</code> is a higher-order function too. A higher-order function takes a function, returns a function, or both, and <code>in_neighborhood</code> returns one.</li>
 </ul>
 
 <div class="mlrk-card" id="hof-activity">
@@ -565,7 +565,7 @@ print([apt.address for apt in nestly.find(budget)])</pre></div>
     correct: "bool",
     answerLabel: "TypeError: 'bool' object is not callable",
     feedback: {
-      bool: "Python works out the argument first: is_pet_friendly(park) returns True, so find receives True as matches. Inside find, matches(apt) becomes True(apt), and a bool cannot be called. This time the traceback ends inside find, one step away from the line that made the mistake. The fix is the same as before: pass is_pet_friendly, the function.",
+      bool: "<ul><li>Python works out the argument before it calls find, so is_pet_friendly(park) runs first and returns True.</li><li>find receives True as matches.</li><li>Inside find, matches(apt) becomes True(apt). A bool cannot be called, so Python raises a TypeError.</li></ul>This time the traceback ends on a line inside find, so it is easy to go looking for the bug in find. The mistake is in the line that called find, and the fix is the same as before: pass is_pet_friendly, the function.",
       park: "That would need find to test only Park Pl 4C. But find never receives a function here. is_pet_friendly(park) runs first and returns True, so find receives True as matches. Inside find, matches(apt) tries to call True, and Python stops with a TypeError.",
       missing: "That is the error for is_pet_friendly() with empty parentheses. Here the call passes park, so no argument is missing, and is_pet_friendly(park) returns True. The trouble comes next: find receives True as matches and tries to call it, which raises a different TypeError.",
       works: "That is what nestly.find(is_pet_friendly) returns, with no parentheses. Here the parentheses run is_pet_friendly(park) first, so find receives its result, True, instead of the function. find then tries to call True on each apartment, and Python stops with a TypeError."
@@ -638,7 +638,7 @@ print([apt.address for apt in nestly.find(budget)])</pre></div>
     correct: "right",
     answerLabel: "['Bay St 1A', 'Park Pl 4C']",
     feedback: {
-      right: "rent_under(2000) returns matches without calling it, so budget holds a function. find calls budget once per apartment. rent_under has returned by then, but matches closes over limit, so limit is still 2000. Bay St 1A ($1750) and Park Pl 4C ($1950) rent for less than 2000, so those two are kept.",
+      right: "<ul><li>rent_under(2000) returns matches without calling it, so budget holds a function.</li><li>find calls budget once per apartment, after rent_under has already returned.</li><li>matches closes over limit, so limit is still 2000 when find calls it.</li><li>Bay St 1A ($1750) and Park Pl 4C ($1950) rent for less than 2000, so budget returns True for those two and find keeps them.</li></ul>",
       nameerror: "That would be true if limit disappeared when rent_under returned. It does not: matches uses limit, a variable from the function around it, so matches is a closure and keeps limit for as long as matches exists. When find calls budget, limit is still 2000, and the line prints the two apartments under 2000.",
       over: "Those are the two apartments that rent for 2000 or more, the ones the test rejects. matches returns apt.rent < limit, and find keeps an apartment only when its callback returns True. So the kept apartments are the cheaper two, Bay St 1A and Park Pl 4C.",
       all: "That would happen if find kept every apartment. find keeps an apartment only when budget returns True for it, and budget is the matches function holding limit = 2000. Elm St 3B ($2400) and Oak St 2F ($3100) return False, so they are left out."

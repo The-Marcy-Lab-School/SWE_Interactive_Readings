@@ -43,7 +43,7 @@
 <section class="mlrk-section">
 <h2>1. One tap too many</h2>
 <p>Forkful is a food-delivery app: you pick a restaurant and a dish, pay in the app, and a driver brings dinner to your door. One Friday night, Priya Shah's phone froze on the checkout screen, so Priya tapped <strong>Place order</strong> a second time. The kitchen tablet at Thai Basil showed two Pad Thai orders for Priya. The kitchen cooked both, a driver delivered both, and Priya's card was charged $14 twice.</p>
-<p>Forkful's code already had a line meant to stop this. Before adding an order, it asked whether the same order was already in the list. That line never caught the second tap. When Python compares two objects made from your own class, it asks whether they are the very same object, and the two taps made two separate objects that held the same data.</p>
+<p>Forkful's code already had a line meant to stop this. Before adding an order, it asked whether the same order was already in the list. That line never caught the second tap. By default, when Python compares two objects made from your own class, it asks whether they are the very same object. The two taps made two separate objects that held the same data, so the answer was no, and both orders went to the kitchen.</p>
 </section>
 
 <section class="mlrk-section">
@@ -431,8 +431,12 @@ False</pre></div>
 <li><code>: str</code> and <code>: int</code> are <strong>type annotations</strong>: notes saying what type of value each attribute is meant to hold. <code>@dataclass</code> requires one for every attribute, because the annotation is how it finds the attribute names. Python does not check them, so <code>MenuItem('Pad Thai', '14')</code> is created without complaint, with the string <code>'14'</code> as its price.</li>
 <li>The generated <code>__eq__</code> compares every listed attribute. Add an attribute to the list, and <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> all include it.</li>
 </ul>
-<p>A menu item is a <strong>value object</strong>: it is defined entirely by its data. Two <code>MenuItem('Pad Thai', 14)</code> objects describe the same dish, and it does not matter which one your program holds. Value objects are what <code>@dataclass</code> suits best. A <code>Customer</code> is a value object too.</p>
-<p><code>Order</code> stays a plain class, for two reasons. Its <code>__init__</code> does more than store its arguments: it copies the price out of the menu item, and the <code>__init__</code> that <code>@dataclass</code> writes only stores the arguments it is given. And <code>Order</code>'s <code>__eq__</code> leaves out the order number on purpose, while the <code>__eq__</code> that <code>@dataclass</code> writes compares every attribute. A dataclass <code>Order</code> would see two taps with different numbers as different orders, and charge Priya twice again.</p>
+<p>A menu item is a <strong>value object</strong>: it is defined entirely by its data. Two <code>MenuItem('Pad Thai', 14)</code> objects describe the same dish, and it does not matter which one your program holds. <code>@dataclass</code> suits value objects best. A <code>Customer</code> is a value object too.</p>
+<p><code>Order</code> stays a plain class, for two reasons:</p>
+<ol>
+<li>Its <code>__init__</code> does more than store its arguments: it copies the price out of the menu item. The <code>__init__</code> that <code>@dataclass</code> writes only stores the arguments it is given, so it would never set <code>self.price</code>.</li>
+<li><code>Order</code>'s <code>__eq__</code> leaves out the order number on purpose. The <code>__eq__</code> that <code>@dataclass</code> writes compares every attribute, so two taps with different numbers would not be equal, <code>add_order()</code> would accept the second one, and Priya would be charged twice again.</li>
+</ol>
 
 <div class="mlrk-card">
 <p><strong>Rebuild <code>Customer</code> as a dataclass.</strong> <code>Customer('Priya Shah', 'priya@example.com')</code> must store <code>'Priya Shah'</code> as <code>name</code> and <code>'priya@example.com'</code> as <code>email</code>. Click the lines in the order they appear in the file, and click a line again to take it back out.</p>
@@ -453,7 +457,7 @@ False</pre></div>
 
 <section class="mlrk-section">
 <h2>7. A test that taps twice</h2>
-<p>A refusal that stops working does not crash anything. Thai Basil just cooks two dinners, and a customer who was charged twice is the first to notice. A test catches that the moment it happens, by adding an equal order a second time and checking that the restaurant still holds one.</p>
+<p>A refusal that stops working does not crash anything. Thai Basil just cooks two dinners, and a customer who was charged twice is the first to notice. A test can catch a broken refusal before any customer does, by adding an equal order a second time and checking that the restaurant still holds one.</p>
 <p>The practice project keeps the code in <code>src/</code> and the tests in <code>tests/</code>, with <code>pytest</code> installed in a virtual environment:</p>
 <div class="mlrk-code"><pre class="fk-wide">forkful-practice/
 ├── .venv/
@@ -548,7 +552,7 @@ def test_placing_an_equal_order_again_is_refused():
     thai_basil.add_order(Order(1042, priya, MenuItem('Green Curry', 16)))
 
     assert len(thai_basil.orders) == 2</pre></div>
-<p>Run them from inside <code>forkful-practice</code> with <code>pytest</code>. Both pass, and each test builds its own restaurant, so nothing one test adds can reach the other:</p>
+<p>Each test builds its own restaurant, so nothing one test adds can reach the other. Run them from inside <code>forkful-practice</code> with <code>pytest</code>, and both pass:</p>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output, from the collected line down</div><pre class="fk-wide">collected 2 items
 
 tests/test_forkful.py ..                             [100%]
@@ -589,7 +593,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
 
 <section class="mlrk-section">
 <h2>8. Summary &amp; reflection</h2>
-<p>An object can hold other objects as attributes, and <code>order.customer.name</code> reaches through one to the other. An attribute set to an object stores a reference to it, while <code>self.price = item.price</code> stores a copy of the number. <code>print()</code> calls <code>__repr__</code>, and <code>==</code> calls <code>__eq__</code>. Without an <code>__eq__</code>, <code>==</code> checks identity, which is why Forkful's duplicate check let Priya's second tap through. <code>@dataclass</code> writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for a class that mostly carries data, and a test that taps twice keeps the refusal working.</p>
+<p>An object can hold other objects as attributes, and <code>order.customer.name</code> reaches through one to the other. An attribute set to an object stores a reference to it, while <code>self.price = item.price</code> stores a copy of the number. <code>print()</code> calls <code>__repr__</code>, and <code>==</code> calls <code>__eq__</code>. Without an <code>__eq__</code>, <code>==</code> checks identity. <code>in</code> compares with <code>==</code>, and the two taps made two separate objects, so Forkful's duplicate check let Priya's second tap through. <code>@dataclass</code> writes <code>__init__</code>, <code>__repr__</code>, and <code>__eq__</code> for a class that mostly carries data, and a test that taps twice fails if the refusal ever stops working.</p>
 <label for="reflect"><strong>In 2-3 sentences:</strong> <code>Order</code>'s <code>__eq__</code> calls two orders equal when they have the same customer email and the same dish name. An hour after dinner arrives, Priya orders a second Pad Thai on purpose, for a roommate. What does <code>add_order()</code> do with that order, who is affected, and what would you change so a real second order gets through while a double tap still does not?</label>
 <textarea id="reflect" class="mlrk-response" data-save></textarea>
 </section>
@@ -640,7 +644,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
     correct: "14-15",
     answerLabel: "14 and then 15",
     feedback: {
-      "14-15": "When order 1041 was made, Order's __init__ ran self.price = item.price, which stored the number 14 in the order's own price attribute. That number belongs to the order, so raising the menu price later does not touch it. self.item stores the pad_thai object itself, so first.item.price reaches through the order to the same MenuItem that was just changed, and shows 15. Priya keeps the price Priya paid, and the order still knows the dish's current details.",
+      "14-15": "<ul><li>When order 1041 was made, Order's __init__ ran self.price = item.price, which stored the number 14 in the order's own price attribute.</li><li>That number belongs to the order, so raising the menu price later does not touch it, and first.price shows 14.</li><li>self.item stores the pad_thai object itself, so first.item.price reaches through the order to the same MenuItem that was just changed, and shows 15.</li></ul>Priya keeps the price Priya paid, and the order still knows the dish's current details.",
       "15-15": "The second line is right: self.item holds the pad_thai object itself, so first.item.price reads the new price, 15. The first line is not. self.price = item.price ran once, when the order was made, and stored the number 14 in the order. Setting pad_thai.price later changes the MenuItem object, not the number already sitting in the order, so first.price is still 14.",
       "14-14": "The first line is right: the order stored the number 14 when it was made, and that copy does not change. The second line is not. first.item is not a copy of the menu item, it is a reference to the pad_thai object, so first.item.price reads that object's price as it is now, which is 15."
     }
@@ -673,7 +677,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
       } else {
         let msg;
         if(/^order\.name$/.test(d) || /^order\.name$/.test(c)){
-          msg = "<strong>An <code>Order</code> has no <code>name</code> attribute.</strong> The names belong to the objects the order holds, so the expression has to step into <code>order.item</code> or <code>order.customer</code> first, then read <code>.name</code>. Written as <code>order.name</code>, Python raises an <code>AttributeError</code>.";
+          msg = "<strong>An <code>Order</code> has no <code>name</code> attribute.</strong> The names belong to the objects the order holds, so the expression has to step into <code>order.item</code> or <code>order.customer</code> first, then read <code>.name</code>. If you write <code>order.name</code>, Python raises an <code>AttributeError</code>.";
         } else if(/^(item|customer)\.name$/.test(d) || /^(item|customer)\.name$/.test(c)){
           msg = "<strong>Start from <code>order</code>.</strong> Inside the comprehension and the <code>for</code> loop, the only name available is <code>order</code>. <code>item</code> and <code>customer</code> are attributes of an order, so they are written <code>order.item</code> and <code>order.customer</code>.";
         } else if(dishOk){
@@ -768,7 +772,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
     correct: "first",
     answerLabel: "only the first line",
     feedback: {
-      first: "@dataclass wrote an __eq__ that compares every listed attribute, name and price, which is what the hand-written __eq__ compared, so all three comparisons come out the same. @dataclass also wrote a __repr__, and that one labels each value: MenuItem(name='Pad Thai', price=14). The text changed, and it still identifies the dish.",
+      first: "@dataclass wrote an __eq__ that compares every listed attribute, name and price, which is what the hand-written __eq__ compared, so the two == lines come out the same. The is line is still False, because is checks identity and @dataclass does not change that. @dataclass also wrote a __repr__, and that one labels each value: MenuItem(name='Pad Thai', price=14). The text changed, and it still identifies the dish.",
       identity: "The class body defines no __eq__ of its own, but @dataclass writes one for it, and that __eq__ compares name and price. Both items are named 'Pad Thai' and cost 14, so the second line is still True.",
       address: "The class body defines no __repr__ of its own, but @dataclass writes one for it. That __repr__ shows the class name and each attribute, so the first line still names the dish. It does change form, though: the generated __repr__ labels each value.",
       none: "The comparisons do stay the same, because the generated __eq__ compares the same two attributes the hand-written one did. The first line changes form: the __repr__ that @dataclass writes labels each value, so it shows MenuItem(name='Pad Thai', price=14)."
@@ -804,7 +808,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
       if(tapOk && assertOk){
         K.Scoring.award("act-test-fill", attempts===1?1:0.5);
         fb.className = "mlrk-feedback mlrk-show mlrk-good";
-        fb.innerHTML = "<strong>Both correct.</strong> The second <code>add_order()</code> call is the double tap: a new <code>Order</code> object with the same customer and dish. <code>Order</code>'s <code>__eq__</code> makes it equal to order 1041, so <code>add_order()</code> refuses it, and <code>assert len(thai_basil.orders) == 1</code> passes. If the refusal ever breaks, the list holds two orders and the assert fails.";
+        fb.innerHTML = "<strong>Both correct.</strong><ul><li>The second <code>add_order()</code> call is the double tap: a new <code>Order</code> object with the same customer and dish.</li><li><code>Order</code>'s <code>__eq__</code> makes it equal to order 1041, so <code>add_order()</code> refuses it.</li><li>The list still holds one order, so <code>assert len(thai_basil.orders) == 1</code> passes.</li></ul>If the refusal ever breaks, the list holds two orders and the assert fails.";
         done = true;
         fb.setAttribute("tabindex","-1"); fb.focus();
         return;
@@ -819,7 +823,7 @@ FAILED tests/test_forkful.py::test_placing_an_equal_order_again_is_refused
       }
       if(!tapOk){
         if(/^thai_basil\.orders\.append\(/.test(t)){
-          msg += "Calling <code>.append()</code> on the list skips <code>add_order()</code>, so the refusal never runs and the test proves nothing. Ask the restaurant: <code>thai_basil.add_order(...)</code>. ";
+          msg += "Calling <code>.append()</code> on the list skips <code>add_order()</code>, so the refusal never runs, the list holds two orders, and the test fails even when <code>add_order()</code> works. Ask the restaurant: <code>thai_basil.add_order(...)</code>. ";
         } else if(/^add_order\(/.test(t)){
           msg += "<code>add_order</code> is a method, so it is called on a restaurant: <code>thai_basil.add_order(...)</code>. ";
         } else {

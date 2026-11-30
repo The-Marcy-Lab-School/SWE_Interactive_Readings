@@ -94,7 +94,7 @@ Apartment 4B: 40 degrees, heater off.</pre></div>
   <li>Inside <code>update(40)</code>, <code>40 &lt; 7</code> is <code>False</code>, so <code>heater_on</code> becomes <code>False</code>.</li>
 </ul>
 <p>The mistake happened on the line that set the target, but the problem showed up later, inside <code>update()</code>. Whoever investigates the frozen pipe starts from <code>update()</code>, which works correctly, and has to work backward to find the typo.</p>
-<p>Both problems have the same cause: assigning to an attribute runs no code in the class, so the class has no chance to refuse the assignment. This reading gives the class two ways to take part:</p>
+<p>Both problems have the same cause: assigning to an attribute runs no code in the class, so the class has no chance to refuse the assignment. You can give the class a say in two ways:</p>
 <ol class="mlrk-steplist">
   <li>Let other code read a value but never assign it.</li>
   <li>Check a new value at the moment it is assigned, and refuse it there.</li>
@@ -241,7 +241,13 @@ print(unit_4b.room)</pre></div>
 <p class="pr-label">The last lines of what Python printed:</p>
 <div class="mlrk-code"><pre class="mlrk-screen pr-pre">    raise ValueError(f'Target must be between 50 and 90, not {value}.')
 ValueError: Target must be between 50 and 90, not 7.</pre></div>
-<p>Creating the thermostat runs <code>__init__</code>, and its line <code>self.target = target</code> runs the setter. The setter raises before <code>__init__</code> finishes, so <code>unit_4b</code> is never created and the <code>print()</code> line never runs. Hearth can no longer hold a thermostat with a target outside the safe range, because there is no way to make one.</p>
+<ul>
+  <li>Creating the thermostat runs <code>__init__</code>.</li>
+  <li><code>__init__</code>'s line <code>self.target = target</code> runs the setter with <code>value</code> set to <code>7</code>.</li>
+  <li><code>7 &lt; 50</code> is <code>True</code>, so the setter raises a <code>ValueError</code> before <code>__init__</code> finishes.</li>
+  <li>The error stops the program, so <code>unit_4b</code> is never created and the <code>print()</code> line never runs.</li>
+</ul>
+<p>Hearth can no longer hold a thermostat with a target outside the safe range, because there is no way to make one.</p>
 </details>
 </section>
 
@@ -250,7 +256,7 @@ ValueError: Target must be between 50 and 90, not 7.</pre></div>
 <p>Not every attribute needs protecting. To decide, ask one question of each attribute: <strong>is there a value that would break the program?</strong> Python's two most widely used style guides, PEP 8 and Google's, agree on three rules:</p>
 <ol class="mlrk-steplist">
   <li><strong>Plain data with no rule stays public.</strong> Google's guide says a property that only reads and writes a stored value, with no check in between, is unnecessary. Leave the attribute public instead.</li>
-  <li><strong>Data with a rule goes behind a property.</strong> PEP 8 says a property can add behavior to a public attribute while code keeps using the same attribute syntax. That is what happened to <code>heater_on</code>. Had it become a method such as <code>get_heater_on()</code>, every line that read <code>unit_4b.heater_on</code> would have had to change.</li>
+  <li><strong>Data with a rule goes behind a property.</strong> PEP 8 says a property can add behavior to a public attribute while code keeps using the same attribute syntax. That is what happened to <code>heater_on</code>. If <code>heater_on</code> had become a method such as <code>get_heater_on()</code> instead, every line that read <code>unit_4b.heater_on</code> would have had to change.</li>
   <li><strong>If you are unsure whether other code should rely on an attribute, make it non-public.</strong> Once other code uses a public attribute, removing it or changing what it means breaks that code. A non-public attribute made no promise to anyone, so the class can change it freely.</li>
 </ol>
 
@@ -363,7 +369,7 @@ Apartment 4B: 40 degrees, heater off.</pre></div>
   </g>
 </svg>
 
-<p>What the underscore does is send a message to other programmers: <strong>this attribute belongs to the class, so do not reach for it directly.</strong> Code outside the class should go through <code>unit_4b.target</code>, where the rule is checked. The property is the class's interface for the target. Other code changes the target only through the setter, and the setter's refusal is how the class holds to its rule. Only the class's own methods, such as the setter and <code>update()</code>, touch the underscore names. Some code-checking tools warn you when code outside a class uses an underscore attribute, but Python itself will run the line.</p>
+<p>The underscore sends a message to other programmers: <strong>this attribute belongs to the class, so do not reach for it directly.</strong> Code outside the class should assign to <code>unit_4b.target</code>, which runs the setter, so a bad value is refused before it is stored. Only the class's own methods, such as the setter and <code>update()</code>, touch the underscore names. Some code-checking tools warn you when code outside a class uses an underscore attribute, but Python itself will run the line.</p>
 <p class="mlrk-small">PEP 8 calls these attributes non-public, and that is the word this course uses. Google's style guide and other references call the same convention "private", "protected", or "internal". All four words describe the same single underscore.</p>
 
 <div class="mlrk-card">
@@ -734,7 +740,7 @@ def test_a_refused_away_target_leaves_the_stored_value_unchanged():
     answerLabel: "Only <code>test_a_refused_target_leaves_the_stored_value_unchanged</code>",
     feedback: {
       first: "<code>test_a_target_outside_the_safe_range_is_refused</code> only asks whether a <code>ValueError</code> is raised. The swapped setter still raises one for 7, just one line later, so this test still passes.",
-      second: "The swapped setter still raises a <code>ValueError</code>, so the first test is satisfied. But it raises after <code>self._target = value</code> has already stored the 7, so the refusal leaves the bad value behind. Only the second test checks what is stored afterwards, which is why a refusal needs both tests.",
+      second: "<ul><li>The swapped setter still raises a <code>ValueError</code> for 7, so the first test passes.</li><li>It raises after <code>self._target = value</code> has already stored the 7, so <code>unit_4b.target</code> reads 7 afterwards.</li><li>The second test asserts the target is still 68, so it fails.</li></ul>A test that only checks for the error cannot tell whether the bad value was stored first, which is why a refusal needs both tests.",
       both: "The first test only checks that a <code>ValueError</code> is raised, and the swapped setter still raises one. What changed is what gets stored before the error, and only one test looks at that.",
       neither: "The swapped setter stores 7 before it raises, so <code>unit_4b.target</code> reads 7 afterwards. One of the two tests asserts the target is still 68."
     }

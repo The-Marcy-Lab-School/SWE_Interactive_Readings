@@ -101,9 +101,9 @@ Kai paid $25, fee $0.00</pre></div>
 <div class="mlrk-grid pm-vocab">
 <button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Polymorphism</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Polymorphism</strong><br>Different types of object responding to the same method call in their own way, so that the code making the call does not need to know which type it is holding. <code>len()</code> works on a string, a list, and a dictionary, and each type works out its own length.</span></button>
 <button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Duck typing</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Duck typing</strong><br>Writing code that relies on the methods an object defines rather than on the class it came from. A loop that calls <code>processing_fee()</code> on every item works with any object that defines <code>processing_fee()</code>, whether or not its class inherits from <code>Payment</code>.</span></button>
-<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Shared interface (contract)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Shared interface (contract)</strong><br>The set of method names every type in a group promises to define. For Pocket Till's payments, the contract is <code>processing_fee()</code> and <code>can_refund()</code>. It is what makes polymorphism safe.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Shared interface (contract)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Shared interface (contract)</strong><br>The set of method names every type in a group promises to define. For Pocket Till's payments, the contract is <code>processing_fee()</code> and <code>can_refund()</code>. It is what lets code call those methods on any member of the group without checking its type.</span></button>
 <button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Abstract base class (ABC)</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Abstract base class (ABC)</strong><br>A class that cannot be instantiated and exists to declare the methods its subclasses must provide. It inherits from <code>ABC</code>, which comes from Python's built-in <code>abc</code> module.</span></button>
-<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@abstractmethod</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@abstractmethod</strong><br>Marks a method a subclass is required to define. A subclass that forgets one raises <code>TypeError</code> the moment anything tries to instantiate it, rather than failing later at the call site.</span></button>
+<button type="button" class="mlrk-term"><span class="mlrk-front"><strong>@abstractmethod</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>@abstractmethod</strong><br>Marks a method a subclass is required to define. A subclass that forgets one raises <code>TypeError</code> the moment anything tries to instantiate it, rather than failing later when code calls the missing method.</span></button>
 <button type="button" class="mlrk-term"><span class="mlrk-front"><strong>Concrete class</strong><br><span class="mlrk-small">Flip</span></span><span class="mlrk-back"><strong>Concrete class</strong><br>A class you can actually instantiate, because every abstract method has been defined.</span></button>
 </div>
 </section>
@@ -132,13 +132,13 @@ payments.append(BankTransfer('Rio', 120, days_ago=5))</pre></div>
 
 <p>Both functions still give the right answers for the original three kinds of payment, but asking which kind of payment you hold has three costs:</p>
 <ul>
-  <li>The rules for each kind of payment live outside the class they belong to.</li>
+  <li>The rules for each kind of payment live outside the class they belong to. A developer who writes a new subclass, like <code>BankTransfer</code>, sees nothing in the classes that mentions fees or refunds.</li>
   <li><code>processing_fee</code> and <code>can_refund</code> repeat the same <code>if</code>/<code>elif</code> chain, and every new function that treats payments differently would repeat it again.</li>
   <li>Adding a kind of payment means finding every one of those functions and adding a branch to each. Nothing warns you when you miss one, because the <code>else</code> branch catches every kind of payment that no branch names.</li>
 </ul>
 
 <h3>Letting each kind of payment decide</h3>
-<p>Each kind of payment is already a class, so each class can hold its own version of each rule. The refactor follows one rule: <strong>each <code>isinstance</code> branch becomes a method on the class that branch names, and each <code>else</code> branch becomes the method on the parent class, <code>Payment</code>.</strong> Inside a method the payment is <code>self</code>, so <code>payment.days_ago</code> becomes <code>self.days_ago</code>.</p>
+<p>Each kind of payment is already a class, so each class can hold its own version of each rule. Moving the rules into the classes is a <strong>refactor</strong>: a change to how code is written that leaves what it prints the same. The refactor follows one rule: <strong>each <code>isinstance</code> branch becomes a method on the class that branch names, and each <code>else</code> branch becomes the method on the parent class, <code>Payment</code>.</strong> Inside a method the payment is <code>self</code>, so <code>payment.days_ago</code> becomes <code>self.days_ago</code>.</p>
 
 <div class="mlrk-card" id="refactor-dd">
 <p><strong>Drag each line into the class whose method it becomes</strong>, then press "Check my answers". The first three lines come from <code>processing_fee</code>, and the last three come from <code>can_refund</code>. One class gets no lines at all.</p>
@@ -380,7 +380,7 @@ Lee paid $12, fee $0.10 (refundable)</pre></div>
 cart = Cart(['mug', 'tea', 'spoon', 'jam'])
 print(len(cart))</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>4</pre></div>
-<p>Inheritance is one way to get polymorphism, because every subclass receives the parent's methods. Duck typing is another, based on what an object can do rather than on its family tree. So polymorphism can come from inheritance, but it does not require it.</p>
+<p>Inheritance is one way to get polymorphism. Every subclass receives the parent's methods, so a loop that calls those methods works on every subclass, and each subclass can override a method to give its own answer. Duck typing is another, based on what an object can do rather than on its family tree. So polymorphism can come from inheritance, but it does not require it.</p>
 <p>Duck typing has a cost. Python checks nothing when the object is created, so a missing method shows up only when code calls it.</p>
 
 <div class="mlrk-card">
@@ -505,7 +505,7 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
   <li>An <strong>abstract base class</strong> catches a missing method the moment the object is created. It fails when a class cannot or should not inherit from your base class, like <code>RewardPoints</code>, which another team wrote. A class that never inherits from <code>Payment</code> is never checked against it.</li>
   <li><strong>Duck typing</strong> works with any class that defines the methods, including classes you did not write. It fails late: a missing method shows up only when code calls it, possibly halfway through a report.</li>
 </ul>
-<p>With duck typing, the written contract is the only record of the agreement, so writing it down for partners matters even more.</p>
+<p>With duck typing, nothing checks the contract before the report calls a method, so the written contract is the only way a partner learns that the report needs both <code>processing_fee()</code> and <code>can_refund()</code>. A partner who never sees it can send a class like <code>Voucher</code>, and the report stops partway through.</p>
 </section>
 
 <section class="mlrk-section">
@@ -557,9 +557,9 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
     correct: "zero",
     answerLabel: "Rio paid $120, fee $0.00",
     feedback: {
-      zero: "A BankTransfer is neither a Card nor a MobileWallet, so both functions fall through to their else branch. The else branch of processing_fee returns 0.00, so the shop's $1.00 fee never reaches the report. The else branch of can_refund was written for gift cards and returns False, so the marker is left off and Rio's refund is refused. Nothing crashes, so nobody notices until a customer complains.",
+      zero: "A BankTransfer is neither a Card nor a MobileWallet, so both functions fall through to their else branch:<ul><li>The else branch of processing_fee returns 0.00, so the shop's $1.00 fee never reaches the report.</li><li>The else branch of can_refund was written for gift cards and returns False, so the report leaves off the (refundable) marker and Rio's refund is refused.</li></ul>An else branch catches every kind of payment that no branch names, so nothing crashes, and nobody notices until a customer asks for a refund.",
       right: "That is the line the shop needs, but nothing in the two functions knows about bank transfers. A BankTransfer matches neither isinstance test, so both functions run their else branch: a 0.00 fee and a refund answer of False. To get this line, someone has to add a branch to each function, or move the rules into the classes.",
-      error: "Python raises no error here. An if/elif chain with an else branch always returns something: any payment that matches no isinstance test lands in else. That is the danger. processing_fee returns 0.00 and can_refund returns False for Rio, and the report prints a wrong line with no warning.",
+      error: "Python raises no error here. An if/elif chain with an else branch always returns something: any payment that matches no isinstance test lands in else. So processing_fee returns 0.00 and can_refund returns False for Rio, and the report prints a wrong line with no warning.",
       skip: "The loop has no isinstance test of its own, so it calls both functions on every payment, Rio's included. The wrong answers come from inside the functions: the else branches return a 0.00 fee and False for the refund, so Rio's line prints with the wrong fee and no marker."
     }
   });
@@ -588,7 +588,7 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
     answerLabel: "Different types of object respond to the same method call in their own way, so the code making the call does not need to know which type it holds.",
     feedback: {
       poly: "This sentence names both halves. Each type answers the same call in its own way, the way Card and MobileWallet each return their own fee and str, list, and dict each work out their own len(). The benefit is on the calling side: the report loop never needs to know which type it holds, so a new type needs no change to the loop.",
-      inherit: "That describes inheritance, and it is not even true of the payments: Card writes its own processing_fee() precisely because the inherited one gives the wrong fee. Polymorphism is about the caller. The loop calls the same method on every payment and does not need to know which type it holds.",
+      inherit: "That describes inheritance, and it does not hold for the payments: Card writes its own processing_fee() because the inherited one gives the wrong fee. Polymorphism is about the caller. The loop calls the same method on every payment and does not need to know which type it holds.",
       branch: "That is the isinstance version this reading replaced. A function that checks each type has to know every type, and it needs a new branch for every new one. Polymorphism is the opposite: the calling code does not need to know which type it holds, because each type answers the call itself.",
       same: "The report's list holds a Card, a MobileWallet, and a GiftCard, three different classes, and len() takes a str, a list, or a dict. Polymorphism is what lets one call work across different types: each type responds in its own way, and the code making the call does not need to know which type it holds."
     }
@@ -652,7 +652,7 @@ gift = GiftCard('Kai', 25, days_ago=3)</pre></div>
     correct: "crash",
     answerLabel: "Prints Ana's and Lee's lines, then stops with AttributeError: 'Voucher' object has no attribute 'can_refund'.",
     feedback: {
-      crash: "Ana's card and Lee's RewardPoints both define processing_fee() and can_refund(), so their lines print. Max's voucher.processing_fee() returns 0.00, but Voucher has no can_refund(), so the next line raises AttributeError and the program stops. Kai's line is never printed. Creating the voucher raised nothing, so the gap stayed hidden until the loop reached it.",
+      crash: "The loop runs through report in order:<ul><li>Ana's card and Lee's RewardPoints both define processing_fee() and can_refund(), so their lines print.</li><li>Max's voucher.processing_fee() returns 0.00, but Voucher has no can_refund(), so the next line raises AttributeError and the program stops.</li><li>Kai's payment comes after Max's in the list, so Kai's line never prints.</li></ul>Python does not check an object's methods when it is created, so creating the voucher raised nothing, and the missing method stayed hidden until the loop called it.",
       all: "That would need Voucher to have a can_refund() method that returns False. It has none at all. A missing method is not the same as a method that says no: when the loop calls voucher.can_refund(), Python raises AttributeError and the program stops before Max's line or Kai's line prints.",
       create: "Python does not check which methods an object has when it is created. Voucher has a working __init__, so voucher is created without complaint. The problem shows up only when the loop calls the missing can_refund(), which is the late failure that comes with duck typing.",
       skip: "The duck-typed loop has no isinstance test, so it skips nothing. It calls can_refund() on Max's voucher like every other item, Python raises AttributeError, and the program stops. Kai's line never prints either."

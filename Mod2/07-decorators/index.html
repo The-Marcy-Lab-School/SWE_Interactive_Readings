@@ -71,7 +71,7 @@ print(jordan.status)</pre></div>
 cancelled</pre></div>
 <p><code>status</code> is a property with no setter, so code outside the class cannot assign it. Every change goes through <code>accept()</code>, <code>complete()</code>, or <code>cancel_with_fee()</code>.</p>
 <p><code>complete()</code> refused, as it should: Jordan's ride was never accepted. <code>cancel_with_fee()</code> let the change through, and Jordan paid the fee.</p>
-<p><code>accept()</code> and <code>complete()</code> start with the same three-line guard: an <code>if</code> that compares <code>self._status</code> with one required status, a <code>print()</code> that says why the call was refused, and a <code>return</code> that stops the method before it changes anything. Only the required status and the method name in the message differ. Whoever wrote <code>cancel_with_fee()</code> forgot to paste those three lines, and nothing warned them. Every new method that depends on a status needs one more copy.</p>
+<p><code>accept()</code> and <code>complete()</code> start with the same three-line guard: an <code>if</code> that compares <code>self._status</code> with one required status, a <code>print()</code> that says why the call was refused, and a <code>return</code> that stops the method before it changes anything. Only the required status and the method name in the message differ. Whoever wrote <code>cancel_with_fee()</code> forgot to paste those three lines, and nothing warned them. Every new method that depends on a status needs one more copy, and each copy is one more chance to forget the guard the way <code>cancel_with_fee()</code> did.</p>
 <p>A <strong>decorator</strong> fixes this. You write the guard once, as a function, and attach it to a method by writing its name above the method, like <code>@requires_accepted</code>. A reader can then see the rule right where the method is defined. A decorator is built from two tools you already have: a higher-order function, and the closure it returns.</p>
 </section>
 
@@ -134,7 +134,7 @@ print(announced_pickup('Maya'))</pre></div>
 <div class="mlrk-code"><div class="mlrk-outlabel">Output</div><pre>--- starting ---
 --- finished ---
 None</pre></div>
-<p>The message is gone. <code>wrapper</code> calls <code>func(name)</code> and throws away what comes back. <code>wrapper</code> itself has no <code>return</code> statement, so it returns <code>None</code>, the value every function returns when it reaches its end without one. A wrapper that drops the return value breaks every function with a <code>return</code> in it.</p>
+<p>The message is gone. <code>wrapper</code> calls <code>func(name)</code> and throws away what comes back. <code>wrapper</code> itself has no <code>return</code> statement, so it returns <code>None</code>, the value every function returns when it reaches its end without one. A wrapper that drops the return value hands <code>None</code> to the caller of every function it wraps, even a function whose whole job is to return something.</p>
 
 <div class="mlrk-card">
 <p><strong>Fix <code>wrapper</code> so that it hands back the wrapped function's return value.</strong> The closing line still has to print after the call. After your fix, the last line of output should be <code>Maya, your driver is here!</code> instead of <code>None</code>.</p>
@@ -217,7 +217,14 @@ greet('Maya')</pre></div>
 <p>Rewrite <code>@announce</code> as the line it stands for, <code>greet = announce(greet)</code>, placed right after the <code>def greet</code> block. Then read the program from top to bottom.</p>
 </details>
 <details class="mlrk-hint"><summary>Why this order? (open after you check)</summary>
-<p><code>@announce</code> calls <code>announce(greet)</code> as soon as Python reaches the definition, so <code>decorating greet</code> prints first. Defining <code>wrapper</code> prints nothing. <code>print('ready')</code> runs next. Then <code>greet('Maya')</code> calls the wrapper, because the name <code>greet</code> now refers to the wrapper, and the wrapper prints its three lines.</p>
+<ul>
+  <li><code>@announce</code> calls <code>announce(greet)</code> as soon as Python reaches the definition, so <code>decorating greet</code> prints first.</li>
+  <li>Inside that call, <code>announce</code> defines <code>wrapper</code> but does not call it, so nothing else prints yet.</li>
+  <li><code>print('ready')</code> is the next line of the program, so <code>ready</code> prints second.</li>
+  <li><code>greet('Maya')</code> calls the wrapper, because the name <code>greet</code> now refers to the wrapper.</li>
+  <li>The wrapper prints <code>--- starting ---</code>, calls the original <code>greet</code>, which prints <code>Hi, Maya!</code>, and then prints <code>--- finished ---</code>.</li>
+</ul>
+<p>Python runs the decorator once, when it reaches the definition. The wrapper runs every time the function is called.</p>
 </details>
 </section>
 
@@ -259,7 +266,7 @@ cancelled</pre></div>
   <li>A decorator can wrap a method as well as a function. The class stores the wrapper under the method's name, so Python passes the ride into the wrapper as its first argument, <code>self</code>, exactly as it would pass the ride into the method.</li>
   <li>The wrapper tests the status before it calls the method. When the status is wrong, the wrapper prints why and returns without calling <code>method</code>, so the method's body never runs and the status stays <code>'requested'</code>.</li>
   <li>The decorator is named for the rule it enforces, so <code>@requires_accepted</code> states the rule right over each method it guards.</li>
-  <li><code>method.__name__</code> lets one decorator name whichever method it refused, so the same decorator guards <code>complete()</code> and <code>cancel_with_fee()</code>.</li>
+  <li><code>method.__name__</code> is the name of whichever method the decorator wrapped, so one decorator prints the right method name in its refusal message for both <code>complete()</code> and <code>cancel_with_fee()</code>.</li>
 </ul>
 <p>The diagram shows what the name <code>complete</code> refers to once the class is defined:</p>
 
@@ -390,7 +397,7 @@ def test_completing_after_accepting_is_allowed():
 tests/test_ride.py ..                                [100%]
 
 ==================== 2 passed in 0.02s =====================</pre></div>
-<p>The first test calls the guarded method from the wrong status and asserts that the status did not change. The second calls it from the right status and asserts that the status did change, so the tests also catch a guard that refuses too much.</p>
+<p>The first test calls the guarded method from the wrong status and asserts that the status did not change. The second calls it from the right status and asserts that the status did change. A guard that refused every call would leave the status at <code>'accepted'</code> and fail the second test, so the pair also catches a guard that refuses too much.</p>
 
 <div class="mlrk-card">
 <p><strong>Someone deletes the <code>@requires_accepted</code> line from over <code>complete()</code> in <code>src/ride.py</code> and runs <code>pytest</code> again.</strong></p>
@@ -460,7 +467,7 @@ class Ride:
   <li>Python calls <code>requires_status('accepted')</code>. That call defines <code>decorator</code>, which closes over <code>status</code>, and returns it.</li>
   <li>Python calls that returned decorator with the original <code>complete</code>. The decorator defines <code>wrapper</code>, which closes over <code>method</code>, and returns it. The class stores <code>wrapper</code> under the name <code>complete</code>.</li>
 </ol>
-<p>So the innermost wrapper closes over two variables: <code>status</code> from the factory and <code>method</code> from the decorator. You will read decorator factories more often than you write them. Flask, a Python tool for building websites, defines each page of a site with one: <code>@app.route("/")</code> calls <code>app.route("/")</code> first, then applies the decorator it returns to the page's function.</p>
+<p><code>wrapper</code> uses <code>status</code> in its <code>if</code> and <code>method</code> on its last line, so it closes over two variables: <code>status</code> from the factory and <code>method</code> from the decorator. You will read decorator factories more often than you write them. Flask, a Python tool for building websites, defines each page of a site with one: <code>@app.route("/")</code> calls <code>app.route("/")</code> first, then applies the decorator it returns to the page's function.</p>
 
 <div class="mlrk-card">
 <p><strong>This line calls the factory on its own, with no method to decorate.</strong></p>
@@ -585,7 +592,7 @@ class Ride:
     correct: "method",
     answerLabel: "method, kept by the closure",
     feedback: {
-      method: "When Python reaches @requires_accepted, it calls requires_accepted(complete), so method refers to the original complete. requires_accepted defines wrapper, returns it, and finishes. wrapper refers to method, so wrapper is a closure and keeps method after requires_accepted has returned. When jordan.complete() runs, Python calls wrapper(jordan), and if the status is 'accepted', wrapper calls method(self), the original complete.",
+      method: "<ul><li>When Python reaches @requires_accepted, it calls requires_accepted(complete), so method refers to the original complete.</li><li>requires_accepted defines wrapper, returns it, and finishes, so the class stores wrapper under the name complete.</li><li>wrapper uses method, so wrapper is a closure and keeps method after requires_accepted has returned.</li><li>When jordan.complete() runs, Python calls wrapper(jordan). If the status is 'accepted', wrapper calls method(self), which is still the original complete because the closure kept it.</li></ul>A closure keeps the variables it uses from the function around it, even after that function has returned.",
       rerun: "The variable is right, the reason is not. Python runs a decorator once, when it reaches the definition, not on every call. That is why decorating greet printed only once. requires_accepted ran once and returned. wrapper still reaches method because wrapper is a closure: it uses method, so it keeps method after requires_accepted has returned.",
       self: "self is wrapper's own parameter, not a variable from the function around it. Python passes a ride in fresh on every call: jordan.complete() calls wrapper(jordan), and sam.complete() calls wrapper(sam). A closure keeps a variable from the enclosing function, and the variable from requires_accepted that wrapper uses is method.",
       name: "After decoration, the name complete refers to wrapper itself. If wrapper looked up complete by name, it would find itself, not the original method. wrapper reaches the original through method, the parameter of requires_accepted that it closes over."
@@ -607,7 +614,7 @@ class Ride:
     if(ok1 && ok2 && ok3){
       K.Scoring.award("act-requires-requested", rqAttempts===1?1:0.5);
       rqFb.className = "mlrk-feedback mlrk-show mlrk-good";
-      rqFb.innerHTML = "<strong>Correct.</strong> <code>'requested'</code> is the one status <code>accept()</code> may run from. The bare <code>return</code> leaves <code>wrapper</code> before it reaches <code>method</code>, so the method's body never runs. <code>return method(self)</code> runs the original <code>accept</code> and hands back its result. <code>method.__name__</code> is <code>'accept'</code> here, so the message names the refused method without the decorator mentioning accepting." + RQ_ANSWER;
+      rqFb.innerHTML = "<strong>Correct.</strong> <code>'requested'</code> is the one status <code>accept()</code> may run from. The bare <code>return</code> leaves <code>wrapper</code> before it reaches <code>method</code>, so the method's body never runs. <code>return method(self)</code> runs the original <code>accept</code> and hands back its result. <code>method.__name__</code> is <code>'accept'</code> here, so the message names the refused method even though the decorator's code never spells out <code>accept</code>." + RQ_ANSWER;
       rqDone = true;
     } else {
       let msg;
@@ -616,12 +623,12 @@ class Ride:
         else if(a === "'accepted'") msg = "<strong>Blank 1 is the status for a different decorator.</strong> <code>'accepted'</code> belongs to <code>requires_accepted</code>. This decorator refuses unless the ride is still <code>'requested'</code>.";
         else msg = "<strong>Blank 1 is not right yet.</strong> It is the one status <code>accept()</code> may run from, written as a string.";
       } else if(!ok2){
-        if(/method\(self\)/.test(b)) msg = "<strong>Blank 2 runs the method anyway.</strong> This line is inside the refusal branch, where the status is wrong. Calling <code>method(self)</code> here is the bug the decorator exists to stop. The refusal only needs to leave the wrapper.";
+        if(/method\(self\)/.test(b)) msg = "<strong>Blank 2 runs the method anyway.</strong> This line is inside the refusal branch, where the status is wrong. Calling <code>method(self)</code> here would run <code>accept()</code> on a ride that is no longer requested, the same kind of mistake that charged Jordan a fee. The refusal only needs to leave the wrapper.";
         else msg = "<strong>Blank 2 is not right yet.</strong> After printing why, the wrapper has to stop before it reaches the last line. One keyword does that.";
       } else {
         if(c === "method(self)") msg = "<strong>Blank 3 drops the return value.</strong> <code>method(self)</code> runs the method, but <code>wrapper</code> then returns <code>None</code>, the same bug <code>announce</code> had with <code>pickup_text</code>. Put <code>return</code> in front.";
-        else if(c === "returnmethod()" || c === "returnmethod") msg = "<strong>Blank 3 is missing the ride.</strong> <code>method</code> is the original function, not a bound method, so it needs the ride passed in as its <code>self</code>: <code>method(self)</code>.";
-        else if(/accept/.test(c)) msg = "<strong>Blank 3 calls the wrong name.</strong> Inside <code>wrapper</code>, the original method goes by <code>method</code>. The name <code>accept</code> on the class now refers to the wrapper itself.";
+        else if(c === "returnmethod()" || c === "returnmethod") msg = "<strong>Blank 3 is missing the ride.</strong> <code>method</code> is the plain function from the class body, so calling it does not fill in <code>self</code> for you. Pass the ride in yourself: <code>method(self)</code>.";
+        else if(/accept/.test(c)) msg = "<strong>Blank 3 calls the wrong name.</strong> Inside <code>wrapper</code>, the original method goes by <code>method</code>. The name <code>accept</code> on the class now refers to the wrapper itself, so calling it would run the wrapper again instead of the original method.";
         else msg = "<strong>Blank 3 is not right yet.</strong> It runs the original method on the ride and hands back its result.";
       }
       if(rqAttempts >= 2){
@@ -668,9 +675,9 @@ class Ride:
     buttonSelector: "#q-factory .mlrk-choice",
     feedbackSelector: "#q-factoryfb",
     correct: "decorator",
-    answerLabel: "<function requires_status.<locals>.decorator at 0x...>",
+    answerLabel: "&lt;function requires_status.&lt;locals&gt;.decorator at 0x...&gt;",
     feedback: {
-      decorator: "Calling the factory is step 1 only: requires_status('accepted') defines decorator and returns it, without wrapping anything. The real run printed <function requires_status.<locals>.decorator at 0x102603740>. Step 2, wrapping a method, happens only when that decorator is called with a method, which is what the @ line does with the method defined under it.",
+      decorator: "Calling the factory is step 1 only: requires_status('accepted') defines decorator and returns it, without wrapping anything. The real run printed &lt;function requires_status.&lt;locals&gt;.decorator at 0x102603740&gt;. Step 2, wrapping a method, happens only when that decorator is called with a method, which is what the @ line does with the method defined under it.",
       wrapper: "wrapper does not exist yet. It is defined inside decorator, and decorator has not been called, because no method was handed to it. requires_status('accepted') stops after step 1 and returns decorator.",
       string: "requires_status returns decorator, not its argument. The string 'accepted' is kept inside decorator as the variable status, which decorator closes over, but nothing prints it.",
       none: "requires_status ends with return decorator, so the call hands back a function, not None. If it returned None, the @ line would try to call None with the method and crash."
